@@ -16,11 +16,13 @@ Everpaw 是一个用自然语言记录宠物生活、由 AI 理解并维护生�
 - 自然语言创建：一段自由描述 → AI 提取身份、年龄、体重、性格、喜好
 - 上下文补充建议（可点选、可「以后再说」，不是问卷）
 - 多张照片上传（私有 Bucket、类型/大小校验、短时签名 URL）
+- 视频基础支持（MP4 / MOV / WebM，≤50MB，不做视觉分析）
 - AI 视觉理解：品种可能性、毛色、脸部/耳朵/眼睛、体型、独特标记
 - 「我理解到的」档案预览，可修改后再确认
 - 服务端 Schema 校验 + 单事务写入（`finalize_life` RPC）
 - 初始生命版本 V1、创建事件、体重历史记录
-- 数字生命主页（含私密/公开可见性）
+- 数字生命主页（含私密/公开可见性切换）
+- 删除数字生命（数据库级联 + 媒体对象清理）
 - RLS 覆盖所有用户数据表，AI 与匿名端均不能直接写库
 
 尚未开始（按 PRD 里程碑）：Life Studio 日常更新（M2）、时间线、记忆查询、发现页与分享（M3）。
@@ -53,8 +55,10 @@ npm run dev
 
 ### 1. 执行数据库迁移
 
+按文件名顺序执行 `supabase/migrations/` 下的全部迁移（含媒体 Bucket 的图片 + 视频配置）：
+
 ```bash
-psql "$SUPABASE_DB_URL" -f supabase/migrations/20261214090000_everpaw_m1.sql
+for f in supabase/migrations/*.sql; do psql "$SUPABASE_DB_URL" -f "$f"; done
 ```
 
 迁移会创建：`profiles`、`pets`、`pet_identity`、`pet_appearance`、`pet_media`、`life_inputs`、`life_events`、`state_records`、`current_conditions`、`pet_preferences`、`life_snapshots`、`ai_suggestions`，以及全部 RLS 策略、索引、媒体 Bucket 和 `finalize_life` 事务函数。
@@ -65,7 +69,7 @@ psql "$SUPABASE_DB_URL" -f supabase/migrations/20261214090000_everpaw_m1.sql
 npm run setup:supabase
 ```
 
-检查表结构、创建 `pet-media` 私有 Bucket、准备验收测试账号。
+检查表结构、创建并更新 `pet-media` 私有 Bucket（照片 + 视频的 MIME 与体积上限）、准备验收测试账号。
 
 ### 3. 运行 M1 验收
 
@@ -73,7 +77,7 @@ npm run setup:supabase
 npm run verify:m1 -- /path/to/your-dog.jpg
 ```
 
-使用真实账号、真实数据库、真实模型 API 走完整个创建链路，并校验 RLS、公开/私密访问、历史版本与体重数值。
+使用真实账号、真实数据库、真实模型 API 走完整个创建链路，并校验 RLS、可见性切换、删除、公开/私密访问、历史版本与体重数值（共 33 项检查）。
 
 ---
 
