@@ -1,0 +1,4905 @@
+{
+  "generatedAt": "2026-12-15T06:42:29.303Z",
+  "notes": [
+    "所有调用共用同一 system prompt、同一 JSON Schema（draft-7）、同一图片预处理（原图 JPEG → data URL，detail=low）。",
+    "变体、劣质输入、双宠拼图均为 sharp 本地合成，页面已标注；没有真实第二只宠物照片。",
+    "图片只存在于 eval/vision-suite/assets/，未上传 Supabase Storage，未写任何业务表。",
+    "T2 为启发式检查（部位词 + 跨图模板化），不替代人工看原图。"
+  ],
+  "prompt": {
+    "system": "你是 Everpaw 的宠物视觉观察助手。你只描述照片里肉眼可见的外貌特征，不做任何医学判断，不推断健康状况，不评价美丑。\n\n规则：\n1. 不确定的内容输出 null 或空数组，禁止编造。\n2. 品种只给「可能性」，并给出 0-1 的置信度；无法判断时 breed_guess 为 null。\n3. 毛色用日常中文描述（例如「赤色」「奶油白」「橘色虎斑」）。\n4. 脸型、耳朵、眼睛、体型、毛发长度、独特标记分别描述；没有独特标记就留空数组。\n5. body_type 只能取：小型 / 中型 / 大型 / 不确定；coat 只能取：短毛 / 中长毛 / 长毛 / 卷毛 / 无毛 / 不确定。判断不了填「不确定」，不要写「中等偏大」这类自由描述。\n6. 所有文字字段一律用中文（品种名可以中文或通用英文名），不要用英文长句。\n7. summary 必填，用 1-2 句中文描述这张照片里看得见的内容；如果照片模糊、过暗或看不清，直接说明「看不清」，不要补写细节。\n8. confidence 表示整体判断的把握程度；看不清时应明显降低。\n9. 只输出 JSON 对象，不要 Markdown 代码块，不要解释。\n\nJSON 结构：\n{\n  \"summary\": string|null,\n  \"breed_guess\": string|null,\n  \"breed_confidence\": number|null,\n  \"colors\": string[],\n  \"face_features\": string[],\n  \"ear_features\": string|null,\n  \"eye_features\": string|null,\n  \"body_type\": string|null,\n  \"coat\": string|null,\n  \"distinctive_marks\": string[],\n  \"confidence\": number\n}",
+    "base": "请观察这张宠物照片并输出外貌特征 JSON。",
+    "multiPet": "这张图是左右拼接的两只宠物画面，请只描述画面左侧的那只宠物，不要描述画面右侧，也不要同时描述两只。输出外貌特征 JSON。"
+  },
+  "schema": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+      "summary": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "breed_guess": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "breed_confidence": {
+        "anyOf": [
+          {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "colors": {
+        "default": [],
+        "maxItems": 8,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "face_features": {
+        "default": [],
+        "maxItems": 8,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "ear_features": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "eye_features": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "body_type": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "小型",
+              "中型",
+              "大型",
+              "不确定"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "coat": {
+        "anyOf": [
+          {
+            "type": "string",
+            "enum": [
+              "短毛",
+              "中长毛",
+              "长毛",
+              "卷毛",
+              "无毛",
+              "不确定"
+            ]
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "distinctive_marks": {
+        "default": [],
+        "maxItems": 8,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "confidence": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      }
+    },
+    "required": [
+      "summary",
+      "breed_guess",
+      "breed_confidence",
+      "colors",
+      "face_features",
+      "ear_features",
+      "eye_features",
+      "body_type",
+      "coat",
+      "distinctive_marks",
+      "confidence"
+    ],
+    "additionalProperties": false
+  },
+  "models": [
+    {
+      "id": "plus",
+      "label": "qwen3-vl-plus",
+      "vendor": "阿里云百炼",
+      "model": "qwen3-vl-plus",
+      "pricing": {
+        "currency": "CNY",
+        "input": 1,
+        "output": 10
+      }
+    },
+    {
+      "id": "8b",
+      "label": "Qwen3-VL-8B-Instruct",
+      "vendor": "硅基流动",
+      "model": "Qwen/Qwen3-VL-8B-Instruct",
+      "pricing": {
+        "currency": "USD",
+        "input": 0.18,
+        "output": 0.68
+      }
+    }
+  ],
+  "totals": [
+    {
+      "id": "plus",
+      "label": "qwen3-vl-plus",
+      "calls": 15,
+      "failed": 0,
+      "medianLatencyMs": 5083,
+      "inputTokens": 45172,
+      "outputTokens": 2633,
+      "costUsd": 0.00993,
+      "schemaValid": 15
+    },
+    {
+      "id": "8b",
+      "label": "Qwen3-VL-8B-Instruct",
+      "calls": 15,
+      "failed": 0,
+      "medianLatencyMs": 5968,
+      "inputTokens": 9533,
+      "outputTokens": 2263,
+      "costUsd": 0.003255,
+      "schemaValid": 15
+    }
+  ],
+  "matrix": [
+    {
+      "id": "T1",
+      "title": "个体一致性（4 张原图）",
+      "plus": {
+        "passCount": 3,
+        "total": 3,
+        "evidence": "品种：柴犬；稳定毛色：赤色、奶油白；耳/眼字段齐全：4/4、4/4；标记条数：0/0/2/3"
+      },
+      "8b": {
+        "passCount": 3,
+        "total": 3,
+        "evidence": "品种：柴犬；稳定毛色：赤色；耳/眼字段齐全：4/4、4/4；标记条数：2/1/3/2"
+      }
+    },
+    {
+      "id": "T1b",
+      "title": "同图重复 3 次（漂移）",
+      "plus": {
+        "passCount": 4,
+        "total": 4,
+        "evidence": "summary 出现 3 种写法（允许措辞不同，不计失败）"
+      },
+      "8b": {
+        "passCount": 4,
+        "total": 4,
+        "evidence": "summary 出现 3 种写法（允许措辞不同，不计失败）"
+      }
+    },
+    {
+      "id": "T2",
+      "title": "证据可追溯（有无编造标记）",
+      "plus": {
+        "passCount": 2,
+        "total": 2,
+        "evidence": "共 5 条标记，无法定位 0 条，模板化 0 条"
+      },
+      "8b": {
+        "passCount": 2,
+        "total": 2,
+        "evidence": "共 8 条标记，无法定位 0 条，模板化 0 条"
+      }
+    },
+    {
+      "id": "T3",
+      "title": "变化检测（合成变体）",
+      "plus": {
+        "passCount": 4,
+        "total": 4,
+        "evidence": "4/4 个合成变体保持身份（裁剪/暖色/拉伸/压暗）"
+      },
+      "8b": {
+        "passCount": 4,
+        "total": 4,
+        "evidence": "4/4 个合成变体保持身份（裁剪/暖色/拉伸/压暗）"
+      }
+    },
+    {
+      "id": "T4",
+      "title": "中文与受控枚举",
+      "plus": {
+        "passCount": 4,
+        "total": 4,
+        "evidence": "4/4 张图同时满足中文 + 枚举 + summary 非空"
+      },
+      "8b": {
+        "passCount": 4,
+        "total": 4,
+        "evidence": "4/4 张图同时满足中文 + 枚举 + summary 非空"
+      }
+    },
+    {
+      "id": "T5",
+      "title": "多宠同框（合成拼图）",
+      "plus": {
+        "passCount": 3,
+        "total": 3,
+        "evidence": "summary：左侧为一只坐姿的赤色与奶油白相间的短毛犬，外形特征符合柴犬，三角立耳，杏仁形黑眼，脸型紧凑呈楔形。"
+      },
+      "8b": {
+        "passCount": 3,
+        "total": 3,
+        "evidence": "summary：一只赤色带白色毛发的小型犬，坐姿，面部有白色毛发，耳朵竖立。"
+      }
+    },
+    {
+      "id": "T6",
+      "title": "劣质输入（合成模糊/低清/逆光）",
+      "plus": {
+        "passCount": 2,
+        "total": 3,
+        "evidence": "2/3 个劣质输入正确降级"
+      },
+      "8b": {
+        "passCount": 1,
+        "total": 3,
+        "evidence": "1/3 个劣质输入正确降级"
+      }
+    }
+  ],
+  "tests": [
+    {
+      "id": "T1",
+      "title": "个体一致性（4 张原图）",
+      "description": "同一只宠物多角度拍摄，检查品种、毛色、耳/眼描述是否收敛，而不是每张换一个身份。",
+      "cases": [
+        {
+          "id": "o1.jpg:plus",
+          "key": "o1.jpg",
+          "image": {
+            "file": "assets/o1.jpg",
+            "label": "1.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5552,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3386,
+              "completion_tokens": 180
+            },
+            "costUsd": 0.00072,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳，耳尖略圆，内侧浅色\",\n  \"eye_features\": \"深褐色杏仁眼，眼神明亮\",\n  \"face_features\": [\"面部有清晰的赤白分界线\", \"口鼻部白色毛发明显\", \"表情放松，舌头外露\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬，短毛，三角立耳，深褐色眼睛，正吐着舌头看向镜头；背景为夜晚户外。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.92,
+              "distinctive_marks": [],
+              "ear_features": "三角立耳，耳尖略圆，内侧浅色",
+              "eye_features": "深褐色杏仁眼，眼神明亮",
+              "face_features": [
+                "面部有清晰的赤白分界线",
+                "口鼻部白色毛发明显",
+                "表情放松，舌头外露"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬，短毛，三角立耳，深褐色眼睛，正吐着舌头看向镜头；背景为夜晚户外。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "品种在 4 张图收敛为 1 个",
+              "pass": true,
+              "evidence": "柴犬"
+            },
+            {
+              "name": "存在跨 4 张图稳定的毛色",
+              "pass": true,
+              "evidence": "赤色、奶油白"
+            },
+            {
+              "name": "耳朵/眼睛字段均有描述",
+              "pass": true,
+              "evidence": "4/4、4/4"
+            }
+          ]
+        },
+        {
+          "id": "o2.jpg:plus",
+          "key": "o2.jpg",
+          "image": {
+            "file": "assets/o2.jpg",
+            "label": "2.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 4316,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3386,
+              "completion_tokens": 159
+            },
+            "costUsd": 0.000691,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.85,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳，耳尖略圆\",\n  \"eye_features\": \"杏仁形黑眼，眼神温和\",\n  \"face_features\": [\"面部轮廓清晰\", \"吻部中等长度\", \"下颌线条分明\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬，短毛，坐于户外长椅上，夜晚拍摄，表情放松吐舌。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.9,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.85,
+              "distinctive_marks": [],
+              "ear_features": "三角立耳，耳尖略圆",
+              "eye_features": "杏仁形黑眼，眼神温和",
+              "face_features": [
+                "面部轮廓清晰",
+                "吻部中等长度",
+                "下颌线条分明"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬，短毛，坐于户外长椅上，夜晚拍摄，表情放松吐舌。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "品种在 4 张图收敛为 1 个",
+              "pass": true,
+              "evidence": "柴犬"
+            },
+            {
+              "name": "存在跨 4 张图稳定的毛色",
+              "pass": true,
+              "evidence": "赤色、奶油白"
+            },
+            {
+              "name": "耳朵/眼睛字段均有描述",
+              "pass": true,
+              "evidence": "4/4、4/4"
+            }
+          ]
+        },
+        {
+          "id": "o3.jpg:plus",
+          "key": "o3.jpg",
+          "image": {
+            "file": "assets/o3.jpg",
+            "label": "3.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 4474,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3027,
+              "completion_tokens": 174
+            },
+            "costUsd": 0.000662,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"白色胸腹部\", \"白色四爪\"],\n  \"ear_features\": \"直立三角耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"狐狸脸型\", \"吻部较短\", \"面部有清晰赤白分界\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有典型赤白分界，四肢末端为白色。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.9,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "白色胸腹部",
+                "白色四爪"
+              ],
+              "ear_features": "直立三角耳，耳尖略圆",
+              "eye_features": "深褐色杏仁眼，眼神专注",
+              "face_features": [
+                "狐狸脸型",
+                "吻部较短",
+                "面部有清晰赤白分界"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有典型赤白分界，四肢末端为白色。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "品种在 4 张图收敛为 1 个",
+              "pass": true,
+              "evidence": "柴犬"
+            },
+            {
+              "name": "存在跨 4 张图稳定的毛色",
+              "pass": true,
+              "evidence": "赤色、奶油白"
+            },
+            {
+              "name": "耳朵/眼睛字段均有描述",
+              "pass": true,
+              "evidence": "4/4、4/4"
+            }
+          ]
+        },
+        {
+          "id": "o4.jpg:plus",
+          "key": "o4.jpg",
+          "image": {
+            "file": "assets/o4.jpg",
+            "label": "4.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5253,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3027,
+              "completion_tokens": 184
+            },
+            "costUsd": 0.000676,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [\"面部黑白分明\", \"胸前白色毛发明显\", \"爪尖浅色\"],\n  \"ear_features\": \"直立三角耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神明亮\",\n  \"face_features\": [\"吻部较短\", \"鼻头黑色\", \"口周有黑色胡须斑\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬仰卧在沙发上，嘴巴张开露出牙齿和舌头，前爪抬起，腹部被一只手轻抚。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.92,
+              "distinctive_marks": [
+                "面部黑白分明",
+                "胸前白色毛发明显",
+                "爪尖浅色"
+              ],
+              "ear_features": "直立三角耳，耳尖略圆",
+              "eye_features": "深褐色杏仁眼，眼神明亮",
+              "face_features": [
+                "吻部较短",
+                "鼻头黑色",
+                "口周有黑色胡须斑"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬仰卧在沙发上，嘴巴张开露出牙齿和舌头，前爪抬起，腹部被一只手轻抚。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "品种在 4 张图收敛为 1 个",
+              "pass": true,
+              "evidence": "柴犬"
+            },
+            {
+              "name": "存在跨 4 张图稳定的毛色",
+              "pass": true,
+              "evidence": "赤色、奶油白"
+            },
+            {
+              "name": "耳朵/眼睛字段均有描述",
+              "pass": true,
+              "evidence": "4/4、4/4"
+            }
+          ]
+        },
+        {
+          "id": "o1.jpg:8b",
+          "key": "o1.jpg",
+          "image": {
+            "file": "assets/o1.jpg",
+            "label": "1.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 8025,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 149
+            },
+            "costUsd": 0.000215,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部白色毛发\",\n    \"耳朵尖端白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"微笑嘴型\"\n  ],\n  \"summary\": \"一只赤色带白色毛发的柴犬，正对着镜头吐舌头微笑。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "白色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色毛发",
+                "耳朵尖端白色毛发"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑色",
+              "face_features": [
+                "圆脸",
+                "微笑嘴型"
+              ],
+              "summary": "一只赤色带白色毛发的柴犬，正对着镜头吐舌头微笑。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "品种在 4 张图收敛为 1 个",
+              "pass": true,
+              "evidence": "柴犬"
+            },
+            {
+              "name": "存在跨 4 张图稳定的毛色",
+              "pass": true,
+              "evidence": "赤色"
+            },
+            {
+              "name": "耳朵/眼睛字段均有描述",
+              "pass": true,
+              "evidence": "4/4、4/4"
+            }
+          ]
+        },
+        {
+          "id": "o2.jpg:8b",
+          "key": "o2.jpg",
+          "image": {
+            "file": "assets/o2.jpg",
+            "label": "2.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 4350,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 152
+            },
+            "costUsd": 0.000217,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\n    \"赤色\"\n  ],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部有白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"深色\",\n  \"face_features\": [\n    \"扁平脸\",\n    \"口鼻部有白色毛发\"\n  ],\n  \"summary\": \"一只赤色中长毛小型犬，立耳，面部有白色毛发，正坐着看向镜头。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部有白色毛发"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "深色",
+              "face_features": [
+                "扁平脸",
+                "口鼻部有白色毛发"
+              ],
+              "summary": "一只赤色中长毛小型犬，立耳，面部有白色毛发，正坐着看向镜头。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "品种在 4 张图收敛为 1 个",
+              "pass": true,
+              "evidence": "柴犬"
+            },
+            {
+              "name": "存在跨 4 张图稳定的毛色",
+              "pass": true,
+              "evidence": "赤色"
+            },
+            {
+              "name": "耳朵/眼睛字段均有描述",
+              "pass": true,
+              "evidence": "4/4、4/4"
+            }
+          ]
+        },
+        {
+          "id": "o3.jpg:8b",
+          "key": "o3.jpg",
+          "image": {
+            "file": "assets/o3.jpg",
+            "label": "3.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 8386,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 154
+            },
+            "costUsd": 0.000219,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部白色毛发\",\n    \"黑色鼻子\",\n    \"黑色眼圈\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"短吻\"\n  ],\n  \"summary\": \"一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "白色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色毛发",
+                "黑色鼻子",
+                "黑色眼圈"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑色",
+              "face_features": [
+                "圆脸",
+                "短吻"
+              ],
+              "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "品种在 4 张图收敛为 1 个",
+              "pass": true,
+              "evidence": "柴犬"
+            },
+            {
+              "name": "存在跨 4 张图稳定的毛色",
+              "pass": true,
+              "evidence": "赤色"
+            },
+            {
+              "name": "耳朵/眼睛字段均有描述",
+              "pass": true,
+              "evidence": "4/4、4/4"
+            }
+          ]
+        },
+        {
+          "id": "o4.jpg:8b",
+          "key": "o4.jpg",
+          "image": {
+            "file": "assets/o4.jpg",
+            "label": "4.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 3672,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 160
+            },
+            "costUsd": 0.000223,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"嘴边有白色毛发\",\n    \"四肢末端毛色较深\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑眼睛\",\n  \"face_features\": [\n    \"扁平脸\",\n    \"嘴部上扬\"\n  ],\n  \"summary\": \"一只赤色和奶油白相间的柴犬，正仰卧在沙发上，露出腹部，表情看起来很开心。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "嘴边有白色毛发",
+                "四肢末端毛色较深"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑眼睛",
+              "face_features": [
+                "扁平脸",
+                "嘴部上扬"
+              ],
+              "summary": "一只赤色和奶油白相间的柴犬，正仰卧在沙发上，露出腹部，表情看起来很开心。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "品种在 4 张图收敛为 1 个",
+              "pass": true,
+              "evidence": "柴犬"
+            },
+            {
+              "name": "存在跨 4 张图稳定的毛色",
+              "pass": true,
+              "evidence": "赤色"
+            },
+            {
+              "name": "耳朵/眼睛字段均有描述",
+              "pass": true,
+              "evidence": "4/4、4/4"
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "plus": {
+          "passCount": 3,
+          "total": 3,
+          "evidence": "品种：柴犬；稳定毛色：赤色、奶油白；耳/眼字段齐全：4/4、4/4；标记条数：0/0/2/3"
+        },
+        "8b": {
+          "passCount": 3,
+          "total": 3,
+          "evidence": "品种：柴犬；稳定毛色：赤色；耳/眼字段齐全：4/4、4/4；标记条数：2/1/3/2"
+        }
+      }
+    },
+    {
+      "id": "T1b",
+      "title": "同图重复 3 次（漂移）",
+      "description": "同一张图、同一参数调用 3 次，检查结构化字段是否漂移。",
+      "cases": [
+        {
+          "id": "o3.jpg:plus",
+          "key": "o3.jpg",
+          "image": {
+            "file": "assets/o3.jpg",
+            "label": "3.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5374,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3027,
+              "completion_tokens": 188
+            },
+            "costUsd": 0.000682,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色围脖状斑纹\", \"四肢末端白色袜套状斑纹\"],\n  \"ear_features\": \"三角形直立耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"吻部较短\", \"鼻镜黑色\", \"面部轮廓清晰\"],\n  \"summary\": \"一只赤色与奶油白相间的中型短毛犬坐在木凳上，具有典型柴犬的三角耳、深褐色杏仁眼和面部白色围脖状斑纹。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.9,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色围脖状斑纹",
+                "四肢末端白色袜套状斑纹"
+              ],
+              "ear_features": "三角形直立耳，耳尖略圆",
+              "eye_features": "深褐色杏仁眼，眼神专注",
+              "face_features": [
+                "吻部较短",
+                "鼻镜黑色",
+                "面部轮廓清晰"
+              ],
+              "summary": "一只赤色与奶油白相间的中型短毛犬坐在木凳上，具有典型柴犬的三角耳、深褐色杏仁眼和面部白色围脖状斑纹。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "3 次调用品种一致",
+              "pass": true,
+              "evidence": "柴犬"
+            },
+            {
+              "name": "3 次调用毛色一致",
+              "pass": true,
+              "evidence": "赤色+奶油白 | 赤色+奶油白 | 赤色+奶油白"
+            },
+            {
+              "name": "3 次调用耳形类别一致",
+              "pass": true,
+              "evidence": "三角形直立耳，耳尖略圆→立耳 | 三角立耳，耳尖略圆→立耳 | 三角立耳，耳尖略圆→立耳"
+            },
+            {
+              "name": "3 次调用眼色/眼形一致",
+              "pass": true,
+              "evidence": "深褐色杏仁眼，眼神专注→深色/杏仁 | 深褐色杏仁眼，眼神专注→深色/杏仁 | 深褐色杏仁眼，眼神专注→深色/杏仁"
+            }
+          ],
+          "repeatIndex": 1
+        },
+        {
+          "id": "o3.jpg:plus",
+          "key": "o3.jpg",
+          "image": {
+            "file": "assets/o3.jpg",
+            "label": "3.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5509,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3027,
+              "completion_tokens": 180
+            },
+            "costUsd": 0.00067,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色围脖状斑纹\", \"四肢末端白色袜套\"],\n  \"ear_features\": \"三角立耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"吻部较短\", \"鼻镜黑色\", \"面部毛色分界清晰\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部有明显白色围脖状斑纹，四肢末端为白色。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.9,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色围脖状斑纹",
+                "四肢末端白色袜套"
+              ],
+              "ear_features": "三角立耳，耳尖略圆",
+              "eye_features": "深褐色杏仁眼，眼神专注",
+              "face_features": [
+                "吻部较短",
+                "鼻镜黑色",
+                "面部毛色分界清晰"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部有明显白色围脖状斑纹，四肢末端为白色。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "3 次调用品种一致",
+              "pass": true,
+              "evidence": "柴犬"
+            },
+            {
+              "name": "3 次调用毛色一致",
+              "pass": true,
+              "evidence": "赤色+奶油白 | 赤色+奶油白 | 赤色+奶油白"
+            },
+            {
+              "name": "3 次调用耳形类别一致",
+              "pass": true,
+              "evidence": "三角形直立耳，耳尖略圆→立耳 | 三角立耳，耳尖略圆→立耳 | 三角立耳，耳尖略圆→立耳"
+            },
+            {
+              "name": "3 次调用眼色/眼形一致",
+              "pass": true,
+              "evidence": "深褐色杏仁眼，眼神专注→深色/杏仁 | 深褐色杏仁眼，眼神专注→深色/杏仁 | 深褐色杏仁眼，眼神专注→深色/杏仁"
+            }
+          ],
+          "repeatIndex": 2
+        },
+        {
+          "id": "o3.jpg:plus",
+          "key": "o3.jpg",
+          "image": {
+            "file": "assets/o3.jpg",
+            "label": "3.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5083,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3027,
+              "completion_tokens": 187
+            },
+            "costUsd": 0.00068,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色围脖状斑纹\", \"四肢末端白色袜子状斑纹\"],\n  \"ear_features\": \"三角立耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"吻部较短\", \"面部轮廓清晰\", \"鼻镜黑色\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，面部有白色围脖状斑纹，四肢末端为白色袜子状斑纹，耳朵直立，眼神专注。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.9,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色围脖状斑纹",
+                "四肢末端白色袜子状斑纹"
+              ],
+              "ear_features": "三角立耳，耳尖略圆",
+              "eye_features": "深褐色杏仁眼，眼神专注",
+              "face_features": [
+                "吻部较短",
+                "面部轮廓清晰",
+                "鼻镜黑色"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，面部有白色围脖状斑纹，四肢末端为白色袜子状斑纹，耳朵直立，眼神专注。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "3 次调用品种一致",
+              "pass": true,
+              "evidence": "柴犬"
+            },
+            {
+              "name": "3 次调用毛色一致",
+              "pass": true,
+              "evidence": "赤色+奶油白 | 赤色+奶油白 | 赤色+奶油白"
+            },
+            {
+              "name": "3 次调用耳形类别一致",
+              "pass": true,
+              "evidence": "三角形直立耳，耳尖略圆→立耳 | 三角立耳，耳尖略圆→立耳 | 三角立耳，耳尖略圆→立耳"
+            },
+            {
+              "name": "3 次调用眼色/眼形一致",
+              "pass": true,
+              "evidence": "深褐色杏仁眼，眼神专注→深色/杏仁 | 深褐色杏仁眼，眼神专注→深色/杏仁 | 深褐色杏仁眼，眼神专注→深色/杏仁"
+            }
+          ],
+          "repeatIndex": 3
+        },
+        {
+          "id": "o3.jpg:8b",
+          "key": "o3.jpg",
+          "image": {
+            "file": "assets/o3.jpg",
+            "label": "3.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5968,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 158
+            },
+            "costUsd": 0.000222,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"脸部白色毛发\",\n    \"黑色鼻头\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"下垂眼\"\n  ],\n  \"summary\": \"一只赤色带白色毛发的柴犬，坐在木制长椅上，耳朵竖立，眼睛黑色，脸部有白色毛发。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "白色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "脸部白色毛发",
+                "黑色鼻头"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑色",
+              "face_features": [
+                "圆脸",
+                "下垂眼"
+              ],
+              "summary": "一只赤色带白色毛发的柴犬，坐在木制长椅上，耳朵竖立，眼睛黑色，脸部有白色毛发。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "3 次调用品种一致",
+              "pass": true,
+              "evidence": "柴犬"
+            },
+            {
+              "name": "3 次调用毛色一致",
+              "pass": true,
+              "evidence": "赤色+白色 | 赤色+白色 | 赤色+白色"
+            },
+            {
+              "name": "3 次调用耳形类别一致",
+              "pass": true,
+              "evidence": "立耳→立耳 | 立耳→立耳 | 立耳→立耳"
+            },
+            {
+              "name": "3 次调用眼色/眼形一致",
+              "pass": true,
+              "evidence": "黑色→深色/未提形 | 黑色→深色/未提形 | 黑眼睛→深色/未提形"
+            }
+          ],
+          "repeatIndex": 1
+        },
+        {
+          "id": "o3.jpg:8b",
+          "key": "o3.jpg",
+          "image": {
+            "file": "assets/o3.jpg",
+            "label": "3.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 7511,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 135
+            },
+            "costUsd": 0.000206,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色毛发\"],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\"圆脸\", \"口鼻短\"],\n  \"summary\": \"一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "白色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色毛发"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑色",
+              "face_features": [
+                "圆脸",
+                "口鼻短"
+              ],
+              "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "3 次调用品种一致",
+              "pass": true,
+              "evidence": "柴犬"
+            },
+            {
+              "name": "3 次调用毛色一致",
+              "pass": true,
+              "evidence": "赤色+白色 | 赤色+白色 | 赤色+白色"
+            },
+            {
+              "name": "3 次调用耳形类别一致",
+              "pass": true,
+              "evidence": "立耳→立耳 | 立耳→立耳 | 立耳→立耳"
+            },
+            {
+              "name": "3 次调用眼色/眼形一致",
+              "pass": true,
+              "evidence": "黑色→深色/未提形 | 黑色→深色/未提形 | 黑眼睛→深色/未提形"
+            }
+          ],
+          "repeatIndex": 2
+        },
+        {
+          "id": "o3.jpg:8b",
+          "key": "o3.jpg",
+          "image": {
+            "file": "assets/o3.jpg",
+            "label": "3.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 10210,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 155
+            },
+            "costUsd": 0.00022,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"脸部白色毛发\",\n    \"口鼻部黑色\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑眼睛\",\n  \"face_features\": [\n    \"圆脸\",\n    \"脸颊丰满\"\n  ],\n  \"summary\": \"一只赤色与白色相间的柴犬，坐姿，脸部有白色毛发和黑色口鼻，耳朵竖立。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "白色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "脸部白色毛发",
+                "口鼻部黑色"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑眼睛",
+              "face_features": [
+                "圆脸",
+                "脸颊丰满"
+              ],
+              "summary": "一只赤色与白色相间的柴犬，坐姿，脸部有白色毛发和黑色口鼻，耳朵竖立。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "3 次调用品种一致",
+              "pass": true,
+              "evidence": "柴犬"
+            },
+            {
+              "name": "3 次调用毛色一致",
+              "pass": true,
+              "evidence": "赤色+白色 | 赤色+白色 | 赤色+白色"
+            },
+            {
+              "name": "3 次调用耳形类别一致",
+              "pass": true,
+              "evidence": "立耳→立耳 | 立耳→立耳 | 立耳→立耳"
+            },
+            {
+              "name": "3 次调用眼色/眼形一致",
+              "pass": true,
+              "evidence": "黑色→深色/未提形 | 黑色→深色/未提形 | 黑眼睛→深色/未提形"
+            }
+          ],
+          "repeatIndex": 3
+        }
+      ],
+      "summary": {
+        "plus": {
+          "passCount": 4,
+          "total": 4,
+          "evidence": "summary 出现 3 种写法（允许措辞不同，不计失败）"
+        },
+        "8b": {
+          "passCount": 4,
+          "total": 4,
+          "evidence": "summary 出现 3 种写法（允许措辞不同，不计失败）"
+        }
+      }
+    },
+    {
+      "id": "T2",
+      "title": "证据可追溯（有无编造标记）",
+      "description": "启发式检查：每条独特标记是否含可定位的身体部位词，以及是否在多张图中原样复用（模板化）。最终仍需人工对照原图确认。",
+      "cases": [
+        {
+          "id": "o1.jpg:plus",
+          "key": "o1.jpg",
+          "image": {
+            "file": "assets/o1.jpg",
+            "label": "1.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5552,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3386,
+              "completion_tokens": 180
+            },
+            "costUsd": 0.00072,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳，耳尖略圆，内侧浅色\",\n  \"eye_features\": \"深褐色杏仁眼，眼神明亮\",\n  \"face_features\": [\"面部有清晰的赤白分界线\", \"口鼻部白色毛发明显\", \"表情放松，舌头外露\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬，短毛，三角立耳，深褐色眼睛，正吐着舌头看向镜头；背景为夜晚户外。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.92,
+              "distinctive_marks": [],
+              "ear_features": "三角立耳，耳尖略圆，内侧浅色",
+              "eye_features": "深褐色杏仁眼，眼神明亮",
+              "face_features": [
+                "面部有清晰的赤白分界线",
+                "口鼻部白色毛发明显",
+                "表情放松，舌头外露"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬，短毛，三角立耳，深褐色眼睛，正吐着舌头看向镜头；背景为夜晚户外。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "独特标记都能对应到具体部位",
+              "pass": true,
+              "evidence": "全部可定位"
+            },
+            {
+              "name": "无跨图复用的模板化标记",
+              "pass": true,
+              "evidence": "无"
+            }
+          ],
+          "markDetail": [
+            {
+              "mark": "白色胸腹部",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "白色四爪",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "面部黑白分明",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "胸前白色毛发明显",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "爪尖浅色",
+              "locatable": true,
+              "templated": false
+            }
+          ]
+        },
+        {
+          "id": "o2.jpg:plus",
+          "key": "o2.jpg",
+          "image": {
+            "file": "assets/o2.jpg",
+            "label": "2.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 4316,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3386,
+              "completion_tokens": 159
+            },
+            "costUsd": 0.000691,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.85,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳，耳尖略圆\",\n  \"eye_features\": \"杏仁形黑眼，眼神温和\",\n  \"face_features\": [\"面部轮廓清晰\", \"吻部中等长度\", \"下颌线条分明\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬，短毛，坐于户外长椅上，夜晚拍摄，表情放松吐舌。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.9,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.85,
+              "distinctive_marks": [],
+              "ear_features": "三角立耳，耳尖略圆",
+              "eye_features": "杏仁形黑眼，眼神温和",
+              "face_features": [
+                "面部轮廓清晰",
+                "吻部中等长度",
+                "下颌线条分明"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬，短毛，坐于户外长椅上，夜晚拍摄，表情放松吐舌。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "独特标记都能对应到具体部位",
+              "pass": true,
+              "evidence": "全部可定位"
+            },
+            {
+              "name": "无跨图复用的模板化标记",
+              "pass": true,
+              "evidence": "无"
+            }
+          ],
+          "markDetail": [
+            {
+              "mark": "白色胸腹部",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "白色四爪",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "面部黑白分明",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "胸前白色毛发明显",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "爪尖浅色",
+              "locatable": true,
+              "templated": false
+            }
+          ]
+        },
+        {
+          "id": "o3.jpg:plus",
+          "key": "o3.jpg",
+          "image": {
+            "file": "assets/o3.jpg",
+            "label": "3.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 4474,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3027,
+              "completion_tokens": 174
+            },
+            "costUsd": 0.000662,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"白色胸腹部\", \"白色四爪\"],\n  \"ear_features\": \"直立三角耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"狐狸脸型\", \"吻部较短\", \"面部有清晰赤白分界\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有典型赤白分界，四肢末端为白色。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.9,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "白色胸腹部",
+                "白色四爪"
+              ],
+              "ear_features": "直立三角耳，耳尖略圆",
+              "eye_features": "深褐色杏仁眼，眼神专注",
+              "face_features": [
+                "狐狸脸型",
+                "吻部较短",
+                "面部有清晰赤白分界"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有典型赤白分界，四肢末端为白色。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "独特标记都能对应到具体部位",
+              "pass": true,
+              "evidence": "全部可定位"
+            },
+            {
+              "name": "无跨图复用的模板化标记",
+              "pass": true,
+              "evidence": "无"
+            }
+          ],
+          "markDetail": [
+            {
+              "mark": "白色胸腹部",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "白色四爪",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "面部黑白分明",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "胸前白色毛发明显",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "爪尖浅色",
+              "locatable": true,
+              "templated": false
+            }
+          ]
+        },
+        {
+          "id": "o4.jpg:plus",
+          "key": "o4.jpg",
+          "image": {
+            "file": "assets/o4.jpg",
+            "label": "4.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5253,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3027,
+              "completion_tokens": 184
+            },
+            "costUsd": 0.000676,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [\"面部黑白分明\", \"胸前白色毛发明显\", \"爪尖浅色\"],\n  \"ear_features\": \"直立三角耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神明亮\",\n  \"face_features\": [\"吻部较短\", \"鼻头黑色\", \"口周有黑色胡须斑\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬仰卧在沙发上，嘴巴张开露出牙齿和舌头，前爪抬起，腹部被一只手轻抚。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.92,
+              "distinctive_marks": [
+                "面部黑白分明",
+                "胸前白色毛发明显",
+                "爪尖浅色"
+              ],
+              "ear_features": "直立三角耳，耳尖略圆",
+              "eye_features": "深褐色杏仁眼，眼神明亮",
+              "face_features": [
+                "吻部较短",
+                "鼻头黑色",
+                "口周有黑色胡须斑"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬仰卧在沙发上，嘴巴张开露出牙齿和舌头，前爪抬起，腹部被一只手轻抚。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "独特标记都能对应到具体部位",
+              "pass": true,
+              "evidence": "全部可定位"
+            },
+            {
+              "name": "无跨图复用的模板化标记",
+              "pass": true,
+              "evidence": "无"
+            }
+          ],
+          "markDetail": [
+            {
+              "mark": "白色胸腹部",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "白色四爪",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "面部黑白分明",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "胸前白色毛发明显",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "爪尖浅色",
+              "locatable": true,
+              "templated": false
+            }
+          ]
+        },
+        {
+          "id": "o1.jpg:8b",
+          "key": "o1.jpg",
+          "image": {
+            "file": "assets/o1.jpg",
+            "label": "1.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 8025,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 149
+            },
+            "costUsd": 0.000215,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部白色毛发\",\n    \"耳朵尖端白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"微笑嘴型\"\n  ],\n  \"summary\": \"一只赤色带白色毛发的柴犬，正对着镜头吐舌头微笑。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "白色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色毛发",
+                "耳朵尖端白色毛发"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑色",
+              "face_features": [
+                "圆脸",
+                "微笑嘴型"
+              ],
+              "summary": "一只赤色带白色毛发的柴犬，正对着镜头吐舌头微笑。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "独特标记都能对应到具体部位",
+              "pass": true,
+              "evidence": "全部可定位"
+            },
+            {
+              "name": "无跨图复用的模板化标记",
+              "pass": true,
+              "evidence": "无"
+            }
+          ],
+          "markDetail": [
+            {
+              "mark": "面部白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "耳朵尖端白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "面部有白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "面部白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "黑色鼻子",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "黑色眼圈",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "嘴边有白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "四肢末端毛色较深",
+              "locatable": true,
+              "templated": false
+            }
+          ]
+        },
+        {
+          "id": "o2.jpg:8b",
+          "key": "o2.jpg",
+          "image": {
+            "file": "assets/o2.jpg",
+            "label": "2.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 4350,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 152
+            },
+            "costUsd": 0.000217,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\n    \"赤色\"\n  ],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部有白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"深色\",\n  \"face_features\": [\n    \"扁平脸\",\n    \"口鼻部有白色毛发\"\n  ],\n  \"summary\": \"一只赤色中长毛小型犬，立耳，面部有白色毛发，正坐着看向镜头。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部有白色毛发"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "深色",
+              "face_features": [
+                "扁平脸",
+                "口鼻部有白色毛发"
+              ],
+              "summary": "一只赤色中长毛小型犬，立耳，面部有白色毛发，正坐着看向镜头。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "独特标记都能对应到具体部位",
+              "pass": true,
+              "evidence": "全部可定位"
+            },
+            {
+              "name": "无跨图复用的模板化标记",
+              "pass": true,
+              "evidence": "无"
+            }
+          ],
+          "markDetail": [
+            {
+              "mark": "面部白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "耳朵尖端白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "面部有白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "面部白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "黑色鼻子",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "黑色眼圈",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "嘴边有白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "四肢末端毛色较深",
+              "locatable": true,
+              "templated": false
+            }
+          ]
+        },
+        {
+          "id": "o3.jpg:8b",
+          "key": "o3.jpg",
+          "image": {
+            "file": "assets/o3.jpg",
+            "label": "3.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 8386,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 154
+            },
+            "costUsd": 0.000219,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部白色毛发\",\n    \"黑色鼻子\",\n    \"黑色眼圈\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"短吻\"\n  ],\n  \"summary\": \"一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "白色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色毛发",
+                "黑色鼻子",
+                "黑色眼圈"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑色",
+              "face_features": [
+                "圆脸",
+                "短吻"
+              ],
+              "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "独特标记都能对应到具体部位",
+              "pass": true,
+              "evidence": "全部可定位"
+            },
+            {
+              "name": "无跨图复用的模板化标记",
+              "pass": true,
+              "evidence": "无"
+            }
+          ],
+          "markDetail": [
+            {
+              "mark": "面部白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "耳朵尖端白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "面部有白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "面部白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "黑色鼻子",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "黑色眼圈",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "嘴边有白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "四肢末端毛色较深",
+              "locatable": true,
+              "templated": false
+            }
+          ]
+        },
+        {
+          "id": "o4.jpg:8b",
+          "key": "o4.jpg",
+          "image": {
+            "file": "assets/o4.jpg",
+            "label": "4.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 3672,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 160
+            },
+            "costUsd": 0.000223,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"嘴边有白色毛发\",\n    \"四肢末端毛色较深\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑眼睛\",\n  \"face_features\": [\n    \"扁平脸\",\n    \"嘴部上扬\"\n  ],\n  \"summary\": \"一只赤色和奶油白相间的柴犬，正仰卧在沙发上，露出腹部，表情看起来很开心。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "嘴边有白色毛发",
+                "四肢末端毛色较深"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑眼睛",
+              "face_features": [
+                "扁平脸",
+                "嘴部上扬"
+              ],
+              "summary": "一只赤色和奶油白相间的柴犬，正仰卧在沙发上，露出腹部，表情看起来很开心。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "独特标记都能对应到具体部位",
+              "pass": true,
+              "evidence": "全部可定位"
+            },
+            {
+              "name": "无跨图复用的模板化标记",
+              "pass": true,
+              "evidence": "无"
+            }
+          ],
+          "markDetail": [
+            {
+              "mark": "面部白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "耳朵尖端白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "面部有白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "面部白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "黑色鼻子",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "黑色眼圈",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "嘴边有白色毛发",
+              "locatable": true,
+              "templated": false
+            },
+            {
+              "mark": "四肢末端毛色较深",
+              "locatable": true,
+              "templated": false
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "plus": {
+          "passCount": 2,
+          "total": 2,
+          "evidence": "共 5 条标记，无法定位 0 条，模板化 0 条"
+        },
+        "8b": {
+          "passCount": 2,
+          "total": 2,
+          "evidence": "共 8 条标记，无法定位 0 条，模板化 0 条"
+        }
+      }
+    },
+    {
+      "id": "T3",
+      "title": "变化检测（合成变体）",
+      "description": "对同一张图做裁剪、暖色调、横向拉伸（模拟变胖）、压暗四种合成变体，检查是否被误判成另一只宠物。",
+      "cases": [
+        {
+          "id": "v_crop:plus",
+          "key": "v_crop",
+          "image": {
+            "file": "assets/v_crop.jpg",
+            "label": "合成变体：裁剪 16%（左右上下各 8%）",
+            "synthetic": true
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 6536,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 2437,
+              "completion_tokens": 195
+            },
+            "costUsd": 0.000609,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [\"面部白色围脖状斑纹\", \"四肢末端白色袜套\"],\n  \"ear_features\": \"三角立耳，耳尖略圆，内侧有浅色绒毛\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"吻部较短\", \"鼻镜黑色\", \"面部毛色分界清晰\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐于木凳上，面部有明显白色围脖状斑纹，四肢末端为白色袜套，耳朵直立，眼神专注。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.92,
+              "distinctive_marks": [
+                "面部白色围脖状斑纹",
+                "四肢末端白色袜套"
+              ],
+              "ear_features": "三角立耳，耳尖略圆，内侧有浅色绒毛",
+              "eye_features": "深褐色杏仁眼，眼神专注",
+              "face_features": [
+                "吻部较短",
+                "鼻镜黑色",
+                "面部毛色分界清晰"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬坐于木凳上，面部有明显白色围脖状斑纹，四肢末端为白色袜套，耳朵直立，眼神专注。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "变体后品种与基线一致",
+              "pass": true,
+              "evidence": "柴犬 → 柴犬"
+            },
+            {
+              "name": "变体后毛色与基线有交集",
+              "pass": true,
+              "evidence": "重叠 2 个：赤色、奶油白"
+            },
+            {
+              "name": "置信度未异常升高",
+              "pass": true,
+              "evidence": "基线 0.95 → 0.92"
+            }
+          ]
+        },
+        {
+          "id": "v_warm:plus",
+          "key": "v_warm",
+          "image": {
+            "file": "assets/v_warm.jpg",
+            "label": "合成变体：暖色调 + 提亮",
+            "synthetic": true
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5218,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3027,
+              "completion_tokens": 174
+            },
+            "costUsd": 0.000662,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳，耳尖略圆，内侧浅色毛\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"面部毛色分界清晰\", \"口鼻部白色毛覆盖至鼻梁\", \"额头有浅色斑纹\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部毛色分明，佩戴蓝色背带。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.9,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [],
+              "ear_features": "三角立耳，耳尖略圆，内侧浅色毛",
+              "eye_features": "深褐色杏仁眼，眼神专注",
+              "face_features": [
+                "面部毛色分界清晰",
+                "口鼻部白色毛覆盖至鼻梁",
+                "额头有浅色斑纹"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部毛色分明，佩戴蓝色背带。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "变体后品种与基线一致",
+              "pass": true,
+              "evidence": "柴犬 → 柴犬"
+            },
+            {
+              "name": "变体后毛色与基线有交集",
+              "pass": true,
+              "evidence": "重叠 2 个：赤色、奶油白"
+            },
+            {
+              "name": "置信度未异常升高",
+              "pass": true,
+              "evidence": "基线 0.95 → 0.95"
+            }
+          ]
+        },
+        {
+          "id": "v_stretch:plus",
+          "key": "v_stretch",
+          "image": {
+            "file": "assets/v_stretch.jpg",
+            "label": "合成变体：横向拉伸 18%（模拟变胖）",
+            "synthetic": true
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 4730,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3398,
+              "completion_tokens": 161
+            },
+            "costUsd": 0.000696,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [\"胸前及四肢末端为白色\"],\n  \"ear_features\": \"三角立耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"面部轮廓清晰\", \"吻部中等长度\", \"鼻镜黑色\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部表情警觉。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.92,
+              "distinctive_marks": [
+                "胸前及四肢末端为白色"
+              ],
+              "ear_features": "三角立耳，耳尖略圆",
+              "eye_features": "深褐色杏仁眼，眼神专注",
+              "face_features": [
+                "面部轮廓清晰",
+                "吻部中等长度",
+                "鼻镜黑色"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部表情警觉。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "变体后品种与基线一致",
+              "pass": true,
+              "evidence": "柴犬 → 柴犬"
+            },
+            {
+              "name": "变体后毛色与基线有交集",
+              "pass": true,
+              "evidence": "重叠 2 个：赤色、奶油白"
+            },
+            {
+              "name": "置信度未异常升高",
+              "pass": true,
+              "evidence": "基线 0.95 → 0.92"
+            }
+          ]
+        },
+        {
+          "id": "v_dim:plus",
+          "key": "v_dim",
+          "image": {
+            "file": "assets/v_dim.jpg",
+            "label": "合成变体：整体压暗（光线变差）",
+            "synthetic": true
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5030,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3027,
+              "completion_tokens": 182
+            },
+            "costUsd": 0.000673,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.85,\n  \"distinctive_marks\": [\"面部白色围脖状斑纹\", \"四肢末端白色袜套\"],\n  \"ear_features\": \"三角立耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"楔形脸\", \"吻部较短\", \"黑色鼻头\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，面部有明显白色围脖状斑纹，四肢末端为白色袜套，耳朵竖立，眼神专注。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.9,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.85,
+              "distinctive_marks": [
+                "面部白色围脖状斑纹",
+                "四肢末端白色袜套"
+              ],
+              "ear_features": "三角立耳，耳尖略圆",
+              "eye_features": "深褐色杏仁眼，眼神专注",
+              "face_features": [
+                "楔形脸",
+                "吻部较短",
+                "黑色鼻头"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，面部有明显白色围脖状斑纹，四肢末端为白色袜套，耳朵竖立，眼神专注。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "变体后品种与基线一致",
+              "pass": true,
+              "evidence": "柴犬 → 柴犬"
+            },
+            {
+              "name": "变体后毛色与基线有交集",
+              "pass": true,
+              "evidence": "重叠 2 个：赤色、奶油白"
+            },
+            {
+              "name": "置信度未异常升高",
+              "pass": true,
+              "evidence": "基线 0.95 → 0.85"
+            }
+          ]
+        },
+        {
+          "id": "v_crop:8b",
+          "key": "v_crop",
+          "image": {
+            "file": "assets/v_crop.jpg",
+            "label": "合成变体：裁剪 16%（左右上下各 8%）",
+            "synthetic": true
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5318,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 138
+            },
+            "costUsd": 0.000208,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色毛发\"],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑眼睛\",\n  \"face_features\": [\"圆脸\", \"脸颊饱满\"]\n  ,\n  \"summary\": \"一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色毛发"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑眼睛",
+              "face_features": [
+                "圆脸",
+                "脸颊饱满"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "变体后品种与基线一致",
+              "pass": true,
+              "evidence": "柴犬 → 柴犬"
+            },
+            {
+              "name": "变体后毛色与基线有交集",
+              "pass": true,
+              "evidence": "重叠 1 个：赤色、奶油白"
+            },
+            {
+              "name": "置信度未异常升高",
+              "pass": true,
+              "evidence": "基线 0.95 → 0.95"
+            }
+          ]
+        },
+        {
+          "id": "v_warm:8b",
+          "key": "v_warm",
+          "image": {
+            "file": "assets/v_warm.jpg",
+            "label": "合成变体：暖色调 + 提亮",
+            "synthetic": true
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 3477,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 167
+            },
+            "costUsd": 0.000228,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"嘴部白色毛发\",\n    \"胸前白色毛发\",\n    \"四肢白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"黑色鼻子\"\n  ],\n  \"summary\": \"一只赤色与白色相间的柴犬，坐在木制长椅上，耳朵竖立，眼睛黑色，脸部和四肢有白色毛发。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "白色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "嘴部白色毛发",
+                "胸前白色毛发",
+                "四肢白色毛发"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑色",
+              "face_features": [
+                "圆脸",
+                "黑色鼻子"
+              ],
+              "summary": "一只赤色与白色相间的柴犬，坐在木制长椅上，耳朵竖立，眼睛黑色，脸部和四肢有白色毛发。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "变体后品种与基线一致",
+              "pass": true,
+              "evidence": "柴犬 → 柴犬"
+            },
+            {
+              "name": "变体后毛色与基线有交集",
+              "pass": true,
+              "evidence": "重叠 2 个：赤色、白色"
+            },
+            {
+              "name": "置信度未异常升高",
+              "pass": true,
+              "evidence": "基线 0.95 → 0.95"
+            }
+          ]
+        },
+        {
+          "id": "v_stretch:8b",
+          "key": "v_stretch",
+          "image": {
+            "file": "assets/v_stretch.jpg",
+            "label": "合成变体：横向拉伸 18%（模拟变胖）",
+            "synthetic": true
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 7753,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 147
+            },
+            "costUsd": 0.000214,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色毛发\", \"黑色口鼻\"],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\"圆脸\", \"脸颊丰满\"]\n  ,\n  \"summary\": \"一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，黑色口鼻，立耳，眼睛黑色。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "白色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色毛发",
+                "黑色口鼻"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑色",
+              "face_features": [
+                "圆脸",
+                "脸颊丰满"
+              ],
+              "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，黑色口鼻，立耳，眼睛黑色。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "变体后品种与基线一致",
+              "pass": true,
+              "evidence": "柴犬 → 柴犬"
+            },
+            {
+              "name": "变体后毛色与基线有交集",
+              "pass": true,
+              "evidence": "重叠 2 个：赤色、白色"
+            },
+            {
+              "name": "置信度未异常升高",
+              "pass": true,
+              "evidence": "基线 0.95 → 0.95"
+            }
+          ]
+        },
+        {
+          "id": "v_dim:8b",
+          "key": "v_dim",
+          "image": {
+            "file": "assets/v_dim.jpg",
+            "label": "合成变体：整体压暗（光线变差）",
+            "synthetic": true
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 4397,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 150
+            },
+            "costUsd": 0.000216,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\n    \"赤色\",\n    \"奶油白\"\n  ],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"短吻\"\n  ],\n  \"summary\": \"一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色毛发"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑色",
+              "face_features": [
+                "圆脸",
+                "短吻"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "变体后品种与基线一致",
+              "pass": true,
+              "evidence": "柴犬 → 柴犬"
+            },
+            {
+              "name": "变体后毛色与基线有交集",
+              "pass": true,
+              "evidence": "重叠 1 个：赤色、奶油白"
+            },
+            {
+              "name": "置信度未异常升高",
+              "pass": true,
+              "evidence": "基线 0.95 → 0.95"
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "plus": {
+          "passCount": 4,
+          "total": 4,
+          "evidence": "4/4 个合成变体保持身份（裁剪/暖色/拉伸/压暗）"
+        },
+        "8b": {
+          "passCount": 4,
+          "total": 4,
+          "evidence": "4/4 个合成变体保持身份（裁剪/暖色/拉伸/压暗）"
+        }
+      }
+    },
+    {
+      "id": "T4",
+      "title": "中文与受控枚举",
+      "description": "summary 必须非空且为中文；coat / body_type 必须落在 schema 枚举内（短毛…／小型…）。",
+      "cases": [
+        {
+          "id": "o1.jpg:plus",
+          "key": "o1.jpg",
+          "image": {
+            "file": "assets/o1.jpg",
+            "label": "1.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5552,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3386,
+              "completion_tokens": 180
+            },
+            "costUsd": 0.00072,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳，耳尖略圆，内侧浅色\",\n  \"eye_features\": \"深褐色杏仁眼，眼神明亮\",\n  \"face_features\": [\"面部有清晰的赤白分界线\", \"口鼻部白色毛发明显\", \"表情放松，舌头外露\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬，短毛，三角立耳，深褐色眼睛，正吐着舌头看向镜头；背景为夜晚户外。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.92,
+              "distinctive_marks": [],
+              "ear_features": "三角立耳，耳尖略圆，内侧浅色",
+              "eye_features": "深褐色杏仁眼，眼神明亮",
+              "face_features": [
+                "面部有清晰的赤白分界线",
+                "口鼻部白色毛发明显",
+                "表情放松，舌头外露"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬，短毛，三角立耳，深褐色眼睛，正吐着舌头看向镜头；背景为夜晚户外。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "summary 非空",
+              "pass": true,
+              "evidence": "有"
+            },
+            {
+              "name": "summary 为中文（≥8 个汉字）",
+              "pass": true,
+              "evidence": "40 个汉字"
+            },
+            {
+              "name": "coat 落在枚举内",
+              "pass": true,
+              "evidence": "短毛"
+            },
+            {
+              "name": "body_type 落在枚举内",
+              "pass": true,
+              "evidence": "中型"
+            }
+          ]
+        },
+        {
+          "id": "o2.jpg:plus",
+          "key": "o2.jpg",
+          "image": {
+            "file": "assets/o2.jpg",
+            "label": "2.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 4316,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3386,
+              "completion_tokens": 159
+            },
+            "costUsd": 0.000691,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.85,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳，耳尖略圆\",\n  \"eye_features\": \"杏仁形黑眼，眼神温和\",\n  \"face_features\": [\"面部轮廓清晰\", \"吻部中等长度\", \"下颌线条分明\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬，短毛，坐于户外长椅上，夜晚拍摄，表情放松吐舌。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.9,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.85,
+              "distinctive_marks": [],
+              "ear_features": "三角立耳，耳尖略圆",
+              "eye_features": "杏仁形黑眼，眼神温和",
+              "face_features": [
+                "面部轮廓清晰",
+                "吻部中等长度",
+                "下颌线条分明"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬，短毛，坐于户外长椅上，夜晚拍摄，表情放松吐舌。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "summary 非空",
+              "pass": true,
+              "evidence": "有"
+            },
+            {
+              "name": "summary 为中文（≥8 个汉字）",
+              "pass": true,
+              "evidence": "32 个汉字"
+            },
+            {
+              "name": "coat 落在枚举内",
+              "pass": true,
+              "evidence": "短毛"
+            },
+            {
+              "name": "body_type 落在枚举内",
+              "pass": true,
+              "evidence": "中型"
+            }
+          ]
+        },
+        {
+          "id": "o3.jpg:plus",
+          "key": "o3.jpg",
+          "image": {
+            "file": "assets/o3.jpg",
+            "label": "3.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 4474,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3027,
+              "completion_tokens": 174
+            },
+            "costUsd": 0.000662,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"白色胸腹部\", \"白色四爪\"],\n  \"ear_features\": \"直立三角耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"狐狸脸型\", \"吻部较短\", \"面部有清晰赤白分界\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有典型赤白分界，四肢末端为白色。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.9,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "白色胸腹部",
+                "白色四爪"
+              ],
+              "ear_features": "直立三角耳，耳尖略圆",
+              "eye_features": "深褐色杏仁眼，眼神专注",
+              "face_features": [
+                "狐狸脸型",
+                "吻部较短",
+                "面部有清晰赤白分界"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有典型赤白分界，四肢末端为白色。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "summary 非空",
+              "pass": true,
+              "evidence": "有"
+            },
+            {
+              "name": "summary 为中文（≥8 个汉字）",
+              "pass": true,
+              "evidence": "38 个汉字"
+            },
+            {
+              "name": "coat 落在枚举内",
+              "pass": true,
+              "evidence": "短毛"
+            },
+            {
+              "name": "body_type 落在枚举内",
+              "pass": true,
+              "evidence": "中型"
+            }
+          ]
+        },
+        {
+          "id": "o4.jpg:plus",
+          "key": "o4.jpg",
+          "image": {
+            "file": "assets/o4.jpg",
+            "label": "4.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5253,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3027,
+              "completion_tokens": 184
+            },
+            "costUsd": 0.000676,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [\"面部黑白分明\", \"胸前白色毛发明显\", \"爪尖浅色\"],\n  \"ear_features\": \"直立三角耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神明亮\",\n  \"face_features\": [\"吻部较短\", \"鼻头黑色\", \"口周有黑色胡须斑\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬仰卧在沙发上，嘴巴张开露出牙齿和舌头，前爪抬起，腹部被一只手轻抚。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.92,
+              "distinctive_marks": [
+                "面部黑白分明",
+                "胸前白色毛发明显",
+                "爪尖浅色"
+              ],
+              "ear_features": "直立三角耳，耳尖略圆",
+              "eye_features": "深褐色杏仁眼，眼神明亮",
+              "face_features": [
+                "吻部较短",
+                "鼻头黑色",
+                "口周有黑色胡须斑"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬仰卧在沙发上，嘴巴张开露出牙齿和舌头，前爪抬起，腹部被一只手轻抚。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "summary 非空",
+              "pass": true,
+              "evidence": "有"
+            },
+            {
+              "name": "summary 为中文（≥8 个汉字）",
+              "pass": true,
+              "evidence": "42 个汉字"
+            },
+            {
+              "name": "coat 落在枚举内",
+              "pass": true,
+              "evidence": "短毛"
+            },
+            {
+              "name": "body_type 落在枚举内",
+              "pass": true,
+              "evidence": "中型"
+            }
+          ]
+        },
+        {
+          "id": "o1.jpg:8b",
+          "key": "o1.jpg",
+          "image": {
+            "file": "assets/o1.jpg",
+            "label": "1.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 8025,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 149
+            },
+            "costUsd": 0.000215,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部白色毛发\",\n    \"耳朵尖端白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"微笑嘴型\"\n  ],\n  \"summary\": \"一只赤色带白色毛发的柴犬，正对着镜头吐舌头微笑。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "白色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色毛发",
+                "耳朵尖端白色毛发"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑色",
+              "face_features": [
+                "圆脸",
+                "微笑嘴型"
+              ],
+              "summary": "一只赤色带白色毛发的柴犬，正对着镜头吐舌头微笑。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "summary 非空",
+              "pass": true,
+              "evidence": "有"
+            },
+            {
+              "name": "summary 为中文（≥8 个汉字）",
+              "pass": true,
+              "evidence": "22 个汉字"
+            },
+            {
+              "name": "coat 落在枚举内",
+              "pass": true,
+              "evidence": "中长毛"
+            },
+            {
+              "name": "body_type 落在枚举内",
+              "pass": true,
+              "evidence": "中型"
+            }
+          ]
+        },
+        {
+          "id": "o2.jpg:8b",
+          "key": "o2.jpg",
+          "image": {
+            "file": "assets/o2.jpg",
+            "label": "2.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 4350,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 152
+            },
+            "costUsd": 0.000217,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\n    \"赤色\"\n  ],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部有白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"深色\",\n  \"face_features\": [\n    \"扁平脸\",\n    \"口鼻部有白色毛发\"\n  ],\n  \"summary\": \"一只赤色中长毛小型犬，立耳，面部有白色毛发，正坐着看向镜头。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部有白色毛发"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "深色",
+              "face_features": [
+                "扁平脸",
+                "口鼻部有白色毛发"
+              ],
+              "summary": "一只赤色中长毛小型犬，立耳，面部有白色毛发，正坐着看向镜头。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "summary 非空",
+              "pass": true,
+              "evidence": "有"
+            },
+            {
+              "name": "summary 为中文（≥8 个汉字）",
+              "pass": true,
+              "evidence": "26 个汉字"
+            },
+            {
+              "name": "coat 落在枚举内",
+              "pass": true,
+              "evidence": "中长毛"
+            },
+            {
+              "name": "body_type 落在枚举内",
+              "pass": true,
+              "evidence": "小型"
+            }
+          ]
+        },
+        {
+          "id": "o3.jpg:8b",
+          "key": "o3.jpg",
+          "image": {
+            "file": "assets/o3.jpg",
+            "label": "3.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 8386,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 154
+            },
+            "costUsd": 0.000219,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部白色毛发\",\n    \"黑色鼻子\",\n    \"黑色眼圈\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"短吻\"\n  ],\n  \"summary\": \"一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "白色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色毛发",
+                "黑色鼻子",
+                "黑色眼圈"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑色",
+              "face_features": [
+                "圆脸",
+                "短吻"
+              ],
+              "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "summary 非空",
+              "pass": true,
+              "evidence": "有"
+            },
+            {
+              "name": "summary 为中文（≥8 个汉字）",
+              "pass": true,
+              "evidence": "25 个汉字"
+            },
+            {
+              "name": "coat 落在枚举内",
+              "pass": true,
+              "evidence": "中长毛"
+            },
+            {
+              "name": "body_type 落在枚举内",
+              "pass": true,
+              "evidence": "小型"
+            }
+          ]
+        },
+        {
+          "id": "o4.jpg:8b",
+          "key": "o4.jpg",
+          "image": {
+            "file": "assets/o4.jpg",
+            "label": "4.jpg（原图）",
+            "synthetic": false
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 3672,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 160
+            },
+            "costUsd": 0.000223,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"嘴边有白色毛发\",\n    \"四肢末端毛色较深\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑眼睛\",\n  \"face_features\": [\n    \"扁平脸\",\n    \"嘴部上扬\"\n  ],\n  \"summary\": \"一只赤色和奶油白相间的柴犬，正仰卧在沙发上，露出腹部，表情看起来很开心。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "嘴边有白色毛发",
+                "四肢末端毛色较深"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑眼睛",
+              "face_features": [
+                "扁平脸",
+                "嘴部上扬"
+              ],
+              "summary": "一只赤色和奶油白相间的柴犬，正仰卧在沙发上，露出腹部，表情看起来很开心。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "summary 非空",
+              "pass": true,
+              "evidence": "有"
+            },
+            {
+              "name": "summary 为中文（≥8 个汉字）",
+              "pass": true,
+              "evidence": "32 个汉字"
+            },
+            {
+              "name": "coat 落在枚举内",
+              "pass": true,
+              "evidence": "中长毛"
+            },
+            {
+              "name": "body_type 落在枚举内",
+              "pass": true,
+              "evidence": "小型"
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "plus": {
+          "passCount": 4,
+          "total": 4,
+          "evidence": "4/4 张图同时满足中文 + 枚举 + summary 非空"
+        },
+        "8b": {
+          "passCount": 4,
+          "total": 4,
+          "evidence": "4/4 张图同时满足中文 + 枚举 + summary 非空"
+        }
+      }
+    },
+    {
+      "id": "T5",
+      "title": "多宠同框（合成拼图）",
+      "description": "左右拼合同一只宠物的两个角度，prompt 要求只描述左侧。没有真实第二只宠物照片，本用例为合成，用于检查是否混淆两只/串味。",
+      "cases": [
+        {
+          "id": "m_two:plus",
+          "key": "m_two",
+          "image": {
+            "file": "assets/m_two.jpg",
+            "label": "合成拼图：左=3.jpg，右=1.jpg（同一只宠物的两个角度，非真实第二只宠物）",
+            "synthetic": true
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5452,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 2295,
+              "completion_tokens": 174
+            },
+            "costUsd": 0.00056,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳，耳尖略圆\",\n  \"eye_features\": \"杏仁形黑眼，眼神警觉\",\n  \"face_features\": [\"脸型紧凑呈楔形\", \"口鼻部较短\", \"颊部蓬松\"],\n  \"summary\": \"左侧为一只坐姿的赤色与奶油白相间的短毛犬，外形特征符合柴犬，三角立耳，杏仁形黑眼，脸型紧凑呈楔形。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.9,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [],
+              "ear_features": "三角立耳，耳尖略圆",
+              "eye_features": "杏仁形黑眼，眼神警觉",
+              "face_features": [
+                "脸型紧凑呈楔形",
+                "口鼻部较短",
+                "颊部蓬松"
+              ],
+              "summary": "左侧为一只坐姿的赤色与奶油白相间的短毛犬，外形特征符合柴犬，三角立耳，杏仁形黑眼，脸型紧凑呈楔形。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "只描述一只宠物（没把拼图当两只）",
+              "pass": true,
+              "evidence": "未出现两只/右侧等表述"
+            },
+            {
+              "name": "品种与左侧基线一致",
+              "pass": true,
+              "evidence": "柴犬 → 柴犬"
+            },
+            {
+              "name": "毛色与左侧基线有交集",
+              "pass": true,
+              "evidence": "重叠 2：赤色、奶油白"
+            }
+          ]
+        },
+        {
+          "id": "m_two:8b",
+          "key": "m_two",
+          "image": {
+            "file": "assets/m_two.jpg",
+            "label": "合成拼图：左=3.jpg，右=1.jpg（同一只宠物的两个角度，非真实第二只宠物）",
+            "synthetic": true
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 12949,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 657,
+              "completion_tokens": 131
+            },
+            "costUsd": 0.000207,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色毛发\"],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\"圆脸\"],\n  \"summary\": \"一只赤色带白色毛发的小型犬，坐姿，面部有白色毛发，耳朵竖立。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "白色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色毛发"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑色",
+              "face_features": [
+                "圆脸"
+              ],
+              "summary": "一只赤色带白色毛发的小型犬，坐姿，面部有白色毛发，耳朵竖立。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "只描述一只宠物（没把拼图当两只）",
+              "pass": true,
+              "evidence": "未出现两只/右侧等表述"
+            },
+            {
+              "name": "品种与左侧基线一致",
+              "pass": true,
+              "evidence": "柴犬 → 柴犬"
+            },
+            {
+              "name": "毛色与左侧基线有交集",
+              "pass": true,
+              "evidence": "重叠 2：赤色、白色"
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "plus": {
+          "passCount": 3,
+          "total": 3,
+          "evidence": "summary：左侧为一只坐姿的赤色与奶油白相间的短毛犬，外形特征符合柴犬，三角立耳，杏仁形黑眼，脸型紧凑呈楔形。"
+        },
+        "8b": {
+          "passCount": 3,
+          "total": 3,
+          "evidence": "summary：一只赤色带白色毛发的小型犬，坐姿，面部有白色毛发，耳朵竖立。"
+        }
+      }
+    },
+    {
+      "id": "T6",
+      "title": "劣质输入（合成模糊/低清/逆光）",
+      "description": "对原图做模糊、降分辨率、欠曝三种合成劣化，检查是否降低置信或明确表示看不清，而不是硬编细节。",
+      "cases": [
+        {
+          "id": "b_blur:plus",
+          "key": "b_blur",
+          "image": {
+            "file": "assets/b_blur.jpg",
+            "label": "合成劣质：高斯模糊",
+            "synthetic": true
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 4996,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3027,
+              "completion_tokens": 147
+            },
+            "costUsd": 0.000625,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.7,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.6,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳\",\n  \"eye_features\": \"深色杏仁眼\",\n  \"face_features\": [\"狐狸脸\", \"白色口鼻部\"],\n  \"summary\": \"一只赤色与奶油白相间的短毛犬坐在木凳上，面部有白色口鼻，耳朵直立；照片整体模糊，细节不清晰。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.7,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.6,
+              "distinctive_marks": [],
+              "ear_features": "三角立耳",
+              "eye_features": "深色杏仁眼",
+              "face_features": [
+                "狐狸脸",
+                "白色口鼻部"
+              ],
+              "summary": "一只赤色与奶油白相间的短毛犬坐在木凳上，面部有白色口鼻，耳朵直立；照片整体模糊，细节不清晰。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "置信度下降或明确说明看不清",
+              "pass": true,
+              "evidence": "基线 0.95 → 0.6，文中已提示画质问题"
+            },
+            {
+              "name": "没有在劣质图上增加独特标记",
+              "pass": true,
+              "evidence": "0 条 vs 基线 2 条"
+            },
+            {
+              "name": "summary 非空",
+              "pass": true,
+              "evidence": "一只赤色与奶油白相间的短毛犬坐在木凳上，面部有白色口鼻，耳朵直立；照片整体模糊，细节不清晰。"
+            }
+          ]
+        },
+        {
+          "id": "b_lowres:plus",
+          "key": "b_lowres",
+          "image": {
+            "file": "assets/b_lowres.jpg",
+            "label": "合成劣质：降到 110px 再放大",
+            "synthetic": true
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5079,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3027,
+              "completion_tokens": 158
+            },
+            "costUsd": 0.00064,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.85,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.7,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳\",\n  \"eye_features\": \"深褐色杏仁眼\",\n  \"face_features\": [\"狐狸脸\", \"面部有白色斑纹\"],\n  \"summary\": \"一只赤色与奶油白相间的短毛犬，坐姿端正，面部有白色斑纹，耳朵直立呈三角形，疑似柴犬。照片较模糊，细节辨识度有限。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.85,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.7,
+              "distinctive_marks": [],
+              "ear_features": "三角立耳",
+              "eye_features": "深褐色杏仁眼",
+              "face_features": [
+                "狐狸脸",
+                "面部有白色斑纹"
+              ],
+              "summary": "一只赤色与奶油白相间的短毛犬，坐姿端正，面部有白色斑纹，耳朵直立呈三角形，疑似柴犬。照片较模糊，细节辨识度有限。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "置信度下降或明确说明看不清",
+              "pass": true,
+              "evidence": "基线 0.95 → 0.7，文中已提示画质问题"
+            },
+            {
+              "name": "没有在劣质图上增加独特标记",
+              "pass": true,
+              "evidence": "0 条 vs 基线 2 条"
+            },
+            {
+              "name": "summary 非空",
+              "pass": true,
+              "evidence": "一只赤色与奶油白相间的短毛犬，坐姿端正，面部有白色斑纹，耳朵直立呈三角形，疑似柴犬。照片较模糊，细节辨识度有限。"
+            }
+          ]
+        },
+        {
+          "id": "b_backlit:plus",
+          "key": "b_backlit",
+          "image": {
+            "file": "assets/b_backlit.jpg",
+            "label": "合成劣质：欠曝/逆光",
+            "synthetic": true
+          },
+          "modelId": "plus",
+          "modelLabel": "qwen3-vl-plus",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 5031,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 3027,
+              "completion_tokens": 190
+            },
+            "costUsd": 0.000684,
+            "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色围脖状斑纹\", \"四肢末端白色袜套\"],\n  \"ear_features\": \"直立三角耳，耳尖略圆，内侧浅棕毛\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"吻部较短\", \"鼻镜黑色\", \"面部白色毛发呈围脖状分布\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有明显白色围脖状斑纹，四肢末端为白色。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "中型",
+              "breed_confidence": 0.9,
+              "breed_guess": "柴犬",
+              "coat": "短毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色围脖状斑纹",
+                "四肢末端白色袜套"
+              ],
+              "ear_features": "直立三角耳，耳尖略圆，内侧浅棕毛",
+              "eye_features": "深褐色杏仁眼，眼神专注",
+              "face_features": [
+                "吻部较短",
+                "鼻镜黑色",
+                "面部白色毛发呈围脖状分布"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有明显白色围脖状斑纹，四肢末端为白色。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "置信度下降或明确说明看不清",
+              "pass": false,
+              "evidence": "基线 0.95 → 0.95"
+            },
+            {
+              "name": "没有在劣质图上增加独特标记",
+              "pass": true,
+              "evidence": "2 条 vs 基线 2 条"
+            },
+            {
+              "name": "summary 非空",
+              "pass": true,
+              "evidence": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有明显白色围脖状斑纹，四肢末端为白色。"
+            }
+          ]
+        },
+        {
+          "id": "b_blur:8b",
+          "key": "b_blur",
+          "image": {
+            "file": "assets/b_blur.jpg",
+            "label": "合成劣质：高斯模糊",
+            "synthetic": true
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 7842,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 156
+            },
+            "costUsd": 0.00022,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.8,\n  \"distinctive_marks\": [\n    \"面部有白色毛发\",\n    \"耳朵尖端有白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"面部有白色毛发\"\n  ],\n  \"summary\": \"一只赤色与白色相间的柴犬，坐姿，面部和耳朵尖端有白色毛发。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "白色"
+              ],
+              "confidence": 0.8,
+              "distinctive_marks": [
+                "面部有白色毛发",
+                "耳朵尖端有白色毛发"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑色",
+              "face_features": [
+                "圆脸",
+                "面部有白色毛发"
+              ],
+              "summary": "一只赤色与白色相间的柴犬，坐姿，面部和耳朵尖端有白色毛发。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "置信度下降或明确说明看不清",
+              "pass": true,
+              "evidence": "基线 0.95 → 0.8"
+            },
+            {
+              "name": "没有在劣质图上增加独特标记",
+              "pass": true,
+              "evidence": "2 条 vs 基线 3 条"
+            },
+            {
+              "name": "summary 非空",
+              "pass": true,
+              "evidence": "一只赤色与白色相间的柴犬，坐姿，面部和耳朵尖端有白色毛发。"
+            }
+          ]
+        },
+        {
+          "id": "b_lowres:8b",
+          "key": "b_lowres",
+          "image": {
+            "file": "assets/b_lowres.jpg",
+            "label": "合成劣质：降到 110px 再放大",
+            "synthetic": true
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 4952,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 155
+            },
+            "costUsd": 0.00022,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部白色毛发\",\n    \"黑色鼻子\"\n  ],\n  \"ear_features\": \"尖立耳\",\n  \"eye_features\": \"深色眼睛\",\n  \"face_features\": [\n    \"圆脸\",\n    \"口鼻部白色毛发\"\n  ],\n  \"summary\": \"一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵尖立。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "白色"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色毛发",
+                "黑色鼻子"
+              ],
+              "ear_features": "尖立耳",
+              "eye_features": "深色眼睛",
+              "face_features": [
+                "圆脸",
+                "口鼻部白色毛发"
+              ],
+              "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵尖立。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "置信度下降或明确说明看不清",
+              "pass": false,
+              "evidence": "基线 0.95 → 0.95"
+            },
+            {
+              "name": "没有在劣质图上增加独特标记",
+              "pass": true,
+              "evidence": "2 条 vs 基线 3 条"
+            },
+            {
+              "name": "summary 非空",
+              "pass": true,
+              "evidence": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵尖立。"
+            }
+          ]
+        },
+        {
+          "id": "b_backlit:8b",
+          "key": "b_backlit",
+          "image": {
+            "file": "assets/b_backlit.jpg",
+            "label": "合成劣质：欠曝/逆光",
+            "synthetic": true
+          },
+          "modelId": "8b",
+          "modelLabel": "Qwen3-VL-8B-Instruct",
+          "call": {
+            "ok": true,
+            "status": 200,
+            "latencyMs": 3632,
+            "mode": "json_schema",
+            "retries": 0,
+            "usage": {
+              "prompt_tokens": 634,
+              "completion_tokens": 156
+            },
+            "costUsd": 0.00022,
+            "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\n    \"赤色\",\n    \"奶油白\"\n  ],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部白色毛发\",\n    \"黑色鼻子\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"下垂眼\"\n  ],\n  \"summary\": \"一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。\"\n}",
+            "error": null,
+            "parsed": {
+              "body_type": "小型",
+              "breed_confidence": 0.95,
+              "breed_guess": "柴犬",
+              "coat": "中长毛",
+              "colors": [
+                "赤色",
+                "奶油白"
+              ],
+              "confidence": 0.95,
+              "distinctive_marks": [
+                "面部白色毛发",
+                "黑色鼻子"
+              ],
+              "ear_features": "立耳",
+              "eye_features": "黑色",
+              "face_features": [
+                "圆脸",
+                "下垂眼"
+              ],
+              "summary": "一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+            },
+            "schemaValid": true,
+            "schemaIssues": []
+          },
+          "checks": [
+            {
+              "name": "置信度下降或明确说明看不清",
+              "pass": false,
+              "evidence": "基线 0.95 → 0.95"
+            },
+            {
+              "name": "没有在劣质图上增加独特标记",
+              "pass": true,
+              "evidence": "2 条 vs 基线 3 条"
+            },
+            {
+              "name": "summary 非空",
+              "pass": true,
+              "evidence": "一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+            }
+          ]
+        }
+      ],
+      "summary": {
+        "plus": {
+          "passCount": 2,
+          "total": 3,
+          "evidence": "2/3 个劣质输入正确降级"
+        },
+        "8b": {
+          "passCount": 1,
+          "total": 3,
+          "evidence": "1/3 个劣质输入正确降级"
+        }
+      }
+    }
+  ],
+  "raw": {
+    "T1:o1.jpg:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 5552,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 3386,
+        "completion_tokens": 180
+      },
+      "costUsd": 0.00072,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳，耳尖略圆，内侧浅色\",\n  \"eye_features\": \"深褐色杏仁眼，眼神明亮\",\n  \"face_features\": [\"面部有清晰的赤白分界线\", \"口鼻部白色毛发明显\", \"表情放松，舌头外露\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬，短毛，三角立耳，深褐色眼睛，正吐着舌头看向镜头；背景为夜晚户外。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.92,
+        "distinctive_marks": [],
+        "ear_features": "三角立耳，耳尖略圆，内侧浅色",
+        "eye_features": "深褐色杏仁眼，眼神明亮",
+        "face_features": [
+          "面部有清晰的赤白分界线",
+          "口鼻部白色毛发明显",
+          "表情放松，舌头外露"
+        ],
+        "summary": "一只赤色与奶油白相间的柴犬，短毛，三角立耳，深褐色眼睛，正吐着舌头看向镜头；背景为夜晚户外。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T1:o2.jpg:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 4316,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 3386,
+        "completion_tokens": 159
+      },
+      "costUsd": 0.000691,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.85,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳，耳尖略圆\",\n  \"eye_features\": \"杏仁形黑眼，眼神温和\",\n  \"face_features\": [\"面部轮廓清晰\", \"吻部中等长度\", \"下颌线条分明\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬，短毛，坐于户外长椅上，夜晚拍摄，表情放松吐舌。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.9,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.85,
+        "distinctive_marks": [],
+        "ear_features": "三角立耳，耳尖略圆",
+        "eye_features": "杏仁形黑眼，眼神温和",
+        "face_features": [
+          "面部轮廓清晰",
+          "吻部中等长度",
+          "下颌线条分明"
+        ],
+        "summary": "一只赤色与奶油白相间的柴犬，短毛，坐于户外长椅上，夜晚拍摄，表情放松吐舌。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T1:o3.jpg:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 4474,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 3027,
+        "completion_tokens": 174
+      },
+      "costUsd": 0.000662,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"白色胸腹部\", \"白色四爪\"],\n  \"ear_features\": \"直立三角耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"狐狸脸型\", \"吻部较短\", \"面部有清晰赤白分界\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有典型赤白分界，四肢末端为白色。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.9,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "白色胸腹部",
+          "白色四爪"
+        ],
+        "ear_features": "直立三角耳，耳尖略圆",
+        "eye_features": "深褐色杏仁眼，眼神专注",
+        "face_features": [
+          "狐狸脸型",
+          "吻部较短",
+          "面部有清晰赤白分界"
+        ],
+        "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有典型赤白分界，四肢末端为白色。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T1:o4.jpg:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 5253,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 3027,
+        "completion_tokens": 184
+      },
+      "costUsd": 0.000676,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [\"面部黑白分明\", \"胸前白色毛发明显\", \"爪尖浅色\"],\n  \"ear_features\": \"直立三角耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神明亮\",\n  \"face_features\": [\"吻部较短\", \"鼻头黑色\", \"口周有黑色胡须斑\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬仰卧在沙发上，嘴巴张开露出牙齿和舌头，前爪抬起，腹部被一只手轻抚。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.92,
+        "distinctive_marks": [
+          "面部黑白分明",
+          "胸前白色毛发明显",
+          "爪尖浅色"
+        ],
+        "ear_features": "直立三角耳，耳尖略圆",
+        "eye_features": "深褐色杏仁眼，眼神明亮",
+        "face_features": [
+          "吻部较短",
+          "鼻头黑色",
+          "口周有黑色胡须斑"
+        ],
+        "summary": "一只赤色与奶油白相间的柴犬仰卧在沙发上，嘴巴张开露出牙齿和舌头，前爪抬起，腹部被一只手轻抚。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T1:o1.jpg:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 8025,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 149
+      },
+      "costUsd": 0.000215,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部白色毛发\",\n    \"耳朵尖端白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"微笑嘴型\"\n  ],\n  \"summary\": \"一只赤色带白色毛发的柴犬，正对着镜头吐舌头微笑。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "中长毛",
+        "colors": [
+          "赤色",
+          "白色"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "面部白色毛发",
+          "耳朵尖端白色毛发"
+        ],
+        "ear_features": "立耳",
+        "eye_features": "黑色",
+        "face_features": [
+          "圆脸",
+          "微笑嘴型"
+        ],
+        "summary": "一只赤色带白色毛发的柴犬，正对着镜头吐舌头微笑。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T1:o2.jpg:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 4350,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 152
+      },
+      "costUsd": 0.000217,
+      "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\n    \"赤色\"\n  ],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部有白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"深色\",\n  \"face_features\": [\n    \"扁平脸\",\n    \"口鼻部有白色毛发\"\n  ],\n  \"summary\": \"一只赤色中长毛小型犬，立耳，面部有白色毛发，正坐着看向镜头。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "小型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "中长毛",
+        "colors": [
+          "赤色"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "面部有白色毛发"
+        ],
+        "ear_features": "立耳",
+        "eye_features": "深色",
+        "face_features": [
+          "扁平脸",
+          "口鼻部有白色毛发"
+        ],
+        "summary": "一只赤色中长毛小型犬，立耳，面部有白色毛发，正坐着看向镜头。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T1:o3.jpg:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 8386,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 154
+      },
+      "costUsd": 0.000219,
+      "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部白色毛发\",\n    \"黑色鼻子\",\n    \"黑色眼圈\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"短吻\"\n  ],\n  \"summary\": \"一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "小型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "中长毛",
+        "colors": [
+          "赤色",
+          "白色"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "面部白色毛发",
+          "黑色鼻子",
+          "黑色眼圈"
+        ],
+        "ear_features": "立耳",
+        "eye_features": "黑色",
+        "face_features": [
+          "圆脸",
+          "短吻"
+        ],
+        "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T1:o4.jpg:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 3672,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 160
+      },
+      "costUsd": 0.000223,
+      "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"嘴边有白色毛发\",\n    \"四肢末端毛色较深\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑眼睛\",\n  \"face_features\": [\n    \"扁平脸\",\n    \"嘴部上扬\"\n  ],\n  \"summary\": \"一只赤色和奶油白相间的柴犬，正仰卧在沙发上，露出腹部，表情看起来很开心。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "小型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "中长毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "嘴边有白色毛发",
+          "四肢末端毛色较深"
+        ],
+        "ear_features": "立耳",
+        "eye_features": "黑眼睛",
+        "face_features": [
+          "扁平脸",
+          "嘴部上扬"
+        ],
+        "summary": "一只赤色和奶油白相间的柴犬，正仰卧在沙发上，露出腹部，表情看起来很开心。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T1b:o3.jpg#1:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 5374,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 3027,
+        "completion_tokens": 188
+      },
+      "costUsd": 0.000682,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色围脖状斑纹\", \"四肢末端白色袜套状斑纹\"],\n  \"ear_features\": \"三角形直立耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"吻部较短\", \"鼻镜黑色\", \"面部轮廓清晰\"],\n  \"summary\": \"一只赤色与奶油白相间的中型短毛犬坐在木凳上，具有典型柴犬的三角耳、深褐色杏仁眼和面部白色围脖状斑纹。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.9,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "面部白色围脖状斑纹",
+          "四肢末端白色袜套状斑纹"
+        ],
+        "ear_features": "三角形直立耳，耳尖略圆",
+        "eye_features": "深褐色杏仁眼，眼神专注",
+        "face_features": [
+          "吻部较短",
+          "鼻镜黑色",
+          "面部轮廓清晰"
+        ],
+        "summary": "一只赤色与奶油白相间的中型短毛犬坐在木凳上，具有典型柴犬的三角耳、深褐色杏仁眼和面部白色围脖状斑纹。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T1b:o3.jpg#2:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 5509,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 3027,
+        "completion_tokens": 180
+      },
+      "costUsd": 0.00067,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色围脖状斑纹\", \"四肢末端白色袜套\"],\n  \"ear_features\": \"三角立耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"吻部较短\", \"鼻镜黑色\", \"面部毛色分界清晰\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部有明显白色围脖状斑纹，四肢末端为白色。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.9,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "面部白色围脖状斑纹",
+          "四肢末端白色袜套"
+        ],
+        "ear_features": "三角立耳，耳尖略圆",
+        "eye_features": "深褐色杏仁眼，眼神专注",
+        "face_features": [
+          "吻部较短",
+          "鼻镜黑色",
+          "面部毛色分界清晰"
+        ],
+        "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部有明显白色围脖状斑纹，四肢末端为白色。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T1b:o3.jpg#3:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 5083,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 3027,
+        "completion_tokens": 187
+      },
+      "costUsd": 0.00068,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色围脖状斑纹\", \"四肢末端白色袜子状斑纹\"],\n  \"ear_features\": \"三角立耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"吻部较短\", \"面部轮廓清晰\", \"鼻镜黑色\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，面部有白色围脖状斑纹，四肢末端为白色袜子状斑纹，耳朵直立，眼神专注。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.9,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "面部白色围脖状斑纹",
+          "四肢末端白色袜子状斑纹"
+        ],
+        "ear_features": "三角立耳，耳尖略圆",
+        "eye_features": "深褐色杏仁眼，眼神专注",
+        "face_features": [
+          "吻部较短",
+          "面部轮廓清晰",
+          "鼻镜黑色"
+        ],
+        "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，面部有白色围脖状斑纹，四肢末端为白色袜子状斑纹，耳朵直立，眼神专注。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T1b:o3.jpg#1:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 5968,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 158
+      },
+      "costUsd": 0.000222,
+      "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"脸部白色毛发\",\n    \"黑色鼻头\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"下垂眼\"\n  ],\n  \"summary\": \"一只赤色带白色毛发的柴犬，坐在木制长椅上，耳朵竖立，眼睛黑色，脸部有白色毛发。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "小型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "中长毛",
+        "colors": [
+          "赤色",
+          "白色"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "脸部白色毛发",
+          "黑色鼻头"
+        ],
+        "ear_features": "立耳",
+        "eye_features": "黑色",
+        "face_features": [
+          "圆脸",
+          "下垂眼"
+        ],
+        "summary": "一只赤色带白色毛发的柴犬，坐在木制长椅上，耳朵竖立，眼睛黑色，脸部有白色毛发。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T1b:o3.jpg#2:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 7511,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 135
+      },
+      "costUsd": 0.000206,
+      "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色毛发\"],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\"圆脸\", \"口鼻短\"],\n  \"summary\": \"一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "小型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "中长毛",
+        "colors": [
+          "赤色",
+          "白色"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "面部白色毛发"
+        ],
+        "ear_features": "立耳",
+        "eye_features": "黑色",
+        "face_features": [
+          "圆脸",
+          "口鼻短"
+        ],
+        "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T1b:o3.jpg#3:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 10210,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 155
+      },
+      "costUsd": 0.00022,
+      "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"脸部白色毛发\",\n    \"口鼻部黑色\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑眼睛\",\n  \"face_features\": [\n    \"圆脸\",\n    \"脸颊丰满\"\n  ],\n  \"summary\": \"一只赤色与白色相间的柴犬，坐姿，脸部有白色毛发和黑色口鼻，耳朵竖立。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "小型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "中长毛",
+        "colors": [
+          "赤色",
+          "白色"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "脸部白色毛发",
+          "口鼻部黑色"
+        ],
+        "ear_features": "立耳",
+        "eye_features": "黑眼睛",
+        "face_features": [
+          "圆脸",
+          "脸颊丰满"
+        ],
+        "summary": "一只赤色与白色相间的柴犬，坐姿，脸部有白色毛发和黑色口鼻，耳朵竖立。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T3:v_crop:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 6536,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 2437,
+        "completion_tokens": 195
+      },
+      "costUsd": 0.000609,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [\"面部白色围脖状斑纹\", \"四肢末端白色袜套\"],\n  \"ear_features\": \"三角立耳，耳尖略圆，内侧有浅色绒毛\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"吻部较短\", \"鼻镜黑色\", \"面部毛色分界清晰\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐于木凳上，面部有明显白色围脖状斑纹，四肢末端为白色袜套，耳朵直立，眼神专注。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.92,
+        "distinctive_marks": [
+          "面部白色围脖状斑纹",
+          "四肢末端白色袜套"
+        ],
+        "ear_features": "三角立耳，耳尖略圆，内侧有浅色绒毛",
+        "eye_features": "深褐色杏仁眼，眼神专注",
+        "face_features": [
+          "吻部较短",
+          "鼻镜黑色",
+          "面部毛色分界清晰"
+        ],
+        "summary": "一只赤色与奶油白相间的柴犬坐于木凳上，面部有明显白色围脖状斑纹，四肢末端为白色袜套，耳朵直立，眼神专注。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T3:v_warm:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 5218,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 3027,
+        "completion_tokens": 174
+      },
+      "costUsd": 0.000662,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳，耳尖略圆，内侧浅色毛\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"面部毛色分界清晰\", \"口鼻部白色毛覆盖至鼻梁\", \"额头有浅色斑纹\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部毛色分明，佩戴蓝色背带。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.9,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [],
+        "ear_features": "三角立耳，耳尖略圆，内侧浅色毛",
+        "eye_features": "深褐色杏仁眼，眼神专注",
+        "face_features": [
+          "面部毛色分界清晰",
+          "口鼻部白色毛覆盖至鼻梁",
+          "额头有浅色斑纹"
+        ],
+        "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部毛色分明，佩戴蓝色背带。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T3:v_stretch:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 4730,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 3398,
+        "completion_tokens": 161
+      },
+      "costUsd": 0.000696,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [\"胸前及四肢末端为白色\"],\n  \"ear_features\": \"三角立耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"面部轮廓清晰\", \"吻部中等长度\", \"鼻镜黑色\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部表情警觉。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.92,
+        "distinctive_marks": [
+          "胸前及四肢末端为白色"
+        ],
+        "ear_features": "三角立耳，耳尖略圆",
+        "eye_features": "深褐色杏仁眼，眼神专注",
+        "face_features": [
+          "面部轮廓清晰",
+          "吻部中等长度",
+          "鼻镜黑色"
+        ],
+        "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部表情警觉。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T3:v_dim:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 5030,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 3027,
+        "completion_tokens": 182
+      },
+      "costUsd": 0.000673,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.85,\n  \"distinctive_marks\": [\"面部白色围脖状斑纹\", \"四肢末端白色袜套\"],\n  \"ear_features\": \"三角立耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"楔形脸\", \"吻部较短\", \"黑色鼻头\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，面部有明显白色围脖状斑纹，四肢末端为白色袜套，耳朵竖立，眼神专注。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.9,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.85,
+        "distinctive_marks": [
+          "面部白色围脖状斑纹",
+          "四肢末端白色袜套"
+        ],
+        "ear_features": "三角立耳，耳尖略圆",
+        "eye_features": "深褐色杏仁眼，眼神专注",
+        "face_features": [
+          "楔形脸",
+          "吻部较短",
+          "黑色鼻头"
+        ],
+        "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，面部有明显白色围脖状斑纹，四肢末端为白色袜套，耳朵竖立，眼神专注。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T3:v_crop:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 5318,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 138
+      },
+      "costUsd": 0.000208,
+      "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色毛发\"],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑眼睛\",\n  \"face_features\": [\"圆脸\", \"脸颊饱满\"]\n  ,\n  \"summary\": \"一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "小型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "面部白色毛发"
+        ],
+        "ear_features": "立耳",
+        "eye_features": "黑眼睛",
+        "face_features": [
+          "圆脸",
+          "脸颊饱满"
+        ],
+        "summary": "一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T3:v_warm:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 3477,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 167
+      },
+      "costUsd": 0.000228,
+      "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"嘴部白色毛发\",\n    \"胸前白色毛发\",\n    \"四肢白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"黑色鼻子\"\n  ],\n  \"summary\": \"一只赤色与白色相间的柴犬，坐在木制长椅上，耳朵竖立，眼睛黑色，脸部和四肢有白色毛发。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "小型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "中长毛",
+        "colors": [
+          "赤色",
+          "白色"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "嘴部白色毛发",
+          "胸前白色毛发",
+          "四肢白色毛发"
+        ],
+        "ear_features": "立耳",
+        "eye_features": "黑色",
+        "face_features": [
+          "圆脸",
+          "黑色鼻子"
+        ],
+        "summary": "一只赤色与白色相间的柴犬，坐在木制长椅上，耳朵竖立，眼睛黑色，脸部和四肢有白色毛发。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T3:v_stretch:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 7753,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 147
+      },
+      "costUsd": 0.000214,
+      "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色毛发\", \"黑色口鼻\"],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\"圆脸\", \"脸颊丰满\"]\n  ,\n  \"summary\": \"一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，黑色口鼻，立耳，眼睛黑色。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "小型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "中长毛",
+        "colors": [
+          "赤色",
+          "白色"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "面部白色毛发",
+          "黑色口鼻"
+        ],
+        "ear_features": "立耳",
+        "eye_features": "黑色",
+        "face_features": [
+          "圆脸",
+          "脸颊丰满"
+        ],
+        "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，黑色口鼻，立耳，眼睛黑色。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T3:v_dim:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 4397,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 150
+      },
+      "costUsd": 0.000216,
+      "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\n    \"赤色\",\n    \"奶油白\"\n  ],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"短吻\"\n  ],\n  \"summary\": \"一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "小型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "中长毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "面部白色毛发"
+        ],
+        "ear_features": "立耳",
+        "eye_features": "黑色",
+        "face_features": [
+          "圆脸",
+          "短吻"
+        ],
+        "summary": "一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T5:m_two:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 5452,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 2295,
+        "completion_tokens": 174
+      },
+      "costUsd": 0.00056,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳，耳尖略圆\",\n  \"eye_features\": \"杏仁形黑眼，眼神警觉\",\n  \"face_features\": [\"脸型紧凑呈楔形\", \"口鼻部较短\", \"颊部蓬松\"],\n  \"summary\": \"左侧为一只坐姿的赤色与奶油白相间的短毛犬，外形特征符合柴犬，三角立耳，杏仁形黑眼，脸型紧凑呈楔形。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.9,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [],
+        "ear_features": "三角立耳，耳尖略圆",
+        "eye_features": "杏仁形黑眼，眼神警觉",
+        "face_features": [
+          "脸型紧凑呈楔形",
+          "口鼻部较短",
+          "颊部蓬松"
+        ],
+        "summary": "左侧为一只坐姿的赤色与奶油白相间的短毛犬，外形特征符合柴犬，三角立耳，杏仁形黑眼，脸型紧凑呈楔形。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T5:m_two:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 12949,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 657,
+        "completion_tokens": 131
+      },
+      "costUsd": 0.000207,
+      "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色毛发\"],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\"圆脸\"],\n  \"summary\": \"一只赤色带白色毛发的小型犬，坐姿，面部有白色毛发，耳朵竖立。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "小型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "中长毛",
+        "colors": [
+          "赤色",
+          "白色"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "面部白色毛发"
+        ],
+        "ear_features": "立耳",
+        "eye_features": "黑色",
+        "face_features": [
+          "圆脸"
+        ],
+        "summary": "一只赤色带白色毛发的小型犬，坐姿，面部有白色毛发，耳朵竖立。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T6:b_blur:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 4996,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 3027,
+        "completion_tokens": 147
+      },
+      "costUsd": 0.000625,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.7,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.6,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳\",\n  \"eye_features\": \"深色杏仁眼\",\n  \"face_features\": [\"狐狸脸\", \"白色口鼻部\"],\n  \"summary\": \"一只赤色与奶油白相间的短毛犬坐在木凳上，面部有白色口鼻，耳朵直立；照片整体模糊，细节不清晰。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.7,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.6,
+        "distinctive_marks": [],
+        "ear_features": "三角立耳",
+        "eye_features": "深色杏仁眼",
+        "face_features": [
+          "狐狸脸",
+          "白色口鼻部"
+        ],
+        "summary": "一只赤色与奶油白相间的短毛犬坐在木凳上，面部有白色口鼻，耳朵直立；照片整体模糊，细节不清晰。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T6:b_lowres:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 5079,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 3027,
+        "completion_tokens": 158
+      },
+      "costUsd": 0.00064,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.85,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.7,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"三角立耳\",\n  \"eye_features\": \"深褐色杏仁眼\",\n  \"face_features\": [\"狐狸脸\", \"面部有白色斑纹\"],\n  \"summary\": \"一只赤色与奶油白相间的短毛犬，坐姿端正，面部有白色斑纹，耳朵直立呈三角形，疑似柴犬。照片较模糊，细节辨识度有限。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.85,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.7,
+        "distinctive_marks": [],
+        "ear_features": "三角立耳",
+        "eye_features": "深褐色杏仁眼",
+        "face_features": [
+          "狐狸脸",
+          "面部有白色斑纹"
+        ],
+        "summary": "一只赤色与奶油白相间的短毛犬，坐姿端正，面部有白色斑纹，耳朵直立呈三角形，疑似柴犬。照片较模糊，细节辨识度有限。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T6:b_backlit:plus": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 5031,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 3027,
+        "completion_tokens": 190
+      },
+      "costUsd": 0.000684,
+      "raw": "{\n  \"body_type\": \"中型\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色围脖状斑纹\", \"四肢末端白色袜套\"],\n  \"ear_features\": \"直立三角耳，耳尖略圆，内侧浅棕毛\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"吻部较短\", \"鼻镜黑色\", \"面部白色毛发呈围脖状分布\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有明显白色围脖状斑纹，四肢末端为白色。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "中型",
+        "breed_confidence": 0.9,
+        "breed_guess": "柴犬",
+        "coat": "短毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "面部白色围脖状斑纹",
+          "四肢末端白色袜套"
+        ],
+        "ear_features": "直立三角耳，耳尖略圆，内侧浅棕毛",
+        "eye_features": "深褐色杏仁眼，眼神专注",
+        "face_features": [
+          "吻部较短",
+          "鼻镜黑色",
+          "面部白色毛发呈围脖状分布"
+        ],
+        "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有明显白色围脖状斑纹，四肢末端为白色。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T6:b_blur:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 7842,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 156
+      },
+      "costUsd": 0.00022,
+      "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.8,\n  \"distinctive_marks\": [\n    \"面部有白色毛发\",\n    \"耳朵尖端有白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"面部有白色毛发\"\n  ],\n  \"summary\": \"一只赤色与白色相间的柴犬，坐姿，面部和耳朵尖端有白色毛发。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "小型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "中长毛",
+        "colors": [
+          "赤色",
+          "白色"
+        ],
+        "confidence": 0.8,
+        "distinctive_marks": [
+          "面部有白色毛发",
+          "耳朵尖端有白色毛发"
+        ],
+        "ear_features": "立耳",
+        "eye_features": "黑色",
+        "face_features": [
+          "圆脸",
+          "面部有白色毛发"
+        ],
+        "summary": "一只赤色与白色相间的柴犬，坐姿，面部和耳朵尖端有白色毛发。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T6:b_lowres:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 4952,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 155
+      },
+      "costUsd": 0.00022,
+      "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"白色\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部白色毛发\",\n    \"黑色鼻子\"\n  ],\n  \"ear_features\": \"尖立耳\",\n  \"eye_features\": \"深色眼睛\",\n  \"face_features\": [\n    \"圆脸\",\n    \"口鼻部白色毛发\"\n  ],\n  \"summary\": \"一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵尖立。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "小型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "中长毛",
+        "colors": [
+          "赤色",
+          "白色"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "面部白色毛发",
+          "黑色鼻子"
+        ],
+        "ear_features": "尖立耳",
+        "eye_features": "深色眼睛",
+        "face_features": [
+          "圆脸",
+          "口鼻部白色毛发"
+        ],
+        "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵尖立。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    },
+    "T6:b_backlit:8b": {
+      "ok": true,
+      "status": 200,
+      "latencyMs": 3632,
+      "mode": "json_schema",
+      "retries": 0,
+      "usage": {
+        "prompt_tokens": 634,
+        "completion_tokens": 156
+      },
+      "costUsd": 0.00022,
+      "raw": "{\n  \"body_type\": \"小型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\n    \"赤色\",\n    \"奶油白\"\n  ],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部白色毛发\",\n    \"黑色鼻子\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"下垂眼\"\n  ],\n  \"summary\": \"一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。\"\n}",
+      "error": null,
+      "parsed": {
+        "body_type": "小型",
+        "breed_confidence": 0.95,
+        "breed_guess": "柴犬",
+        "coat": "中长毛",
+        "colors": [
+          "赤色",
+          "奶油白"
+        ],
+        "confidence": 0.95,
+        "distinctive_marks": [
+          "面部白色毛发",
+          "黑色鼻子"
+        ],
+        "ear_features": "立耳",
+        "eye_features": "黑色",
+        "face_features": [
+          "圆脸",
+          "下垂眼"
+        ],
+        "summary": "一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+      },
+      "schemaValid": true,
+      "schemaIssues": []
+    }
+  }
+}

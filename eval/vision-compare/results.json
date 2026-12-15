@@ -1,0 +1,980 @@
+{
+  "generatedAt": "2026-12-15T06:10:57.180Z",
+  "prompt": {
+    "system": "你是 Everpaw 的宠物视觉观察助手。你只描述照片里肉眼可见的外貌特征，不做任何医学判断，不推断健康状况，不评价美丑。\n\n规则：\n1. 不确定的内容输出 null 或空数组，禁止编造。\n2. 品种只给「可能性」，并给出 0-1 的置信度；无法判断时 breed_guess 为 null。\n3. 毛色用日常中文描述（例如「赤色」「奶油白」「橘色虎斑」）。\n4. 脸型、耳朵、眼睛、体型、毛发长度、独特标记分别描述；没有独特标记就留空数组。\n5. confidence 表示整体判断的把握程度。\n6. 只输出 JSON 对象，不要 Markdown 代码块，不要解释。\n\nJSON 结构：\n{\n  \"summary\": string|null,\n  \"breed_guess\": string|null,\n  \"breed_confidence\": number|null,\n  \"colors\": string[],\n  \"face_features\": string[],\n  \"ear_features\": string|null,\n  \"eye_features\": string|null,\n  \"body_type\": string|null,\n  \"coat\": string|null,\n  \"distinctive_marks\": string[],\n  \"confidence\": number\n}",
+    "user": "请观察这张宠物照片并输出外貌特征 JSON。"
+  },
+  "responseFormat": {
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "type": "object",
+    "properties": {
+      "summary": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "breed_guess": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "breed_confidence": {
+        "anyOf": [
+          {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "colors": {
+        "default": [],
+        "maxItems": 8,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "face_features": {
+        "default": [],
+        "maxItems": 8,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "ear_features": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "eye_features": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "body_type": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "coat": {
+        "anyOf": [
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "null"
+          }
+        ]
+      },
+      "distinctive_marks": {
+        "default": [],
+        "maxItems": 8,
+        "type": "array",
+        "items": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "confidence": {
+        "type": "number",
+        "minimum": 0,
+        "maximum": 1
+      }
+    },
+    "required": [
+      "summary",
+      "breed_guess",
+      "breed_confidence",
+      "colors",
+      "face_features",
+      "ear_features",
+      "eye_features",
+      "body_type",
+      "coat",
+      "distinctive_marks",
+      "confidence"
+    ],
+    "additionalProperties": false
+  },
+  "models": [
+    {
+      "id": "plus",
+      "label": "qwen3-vl-plus（百炼）",
+      "model": "qwen3-vl-plus",
+      "baseURL": "https://dashscope.aliyuncs.com/compatible-mode/v1",
+      "pricing": {
+        "currency": "CNY",
+        "input": 1,
+        "output": 10
+      }
+    },
+    {
+      "id": "8b",
+      "label": "Qwen3-VL-8B-Instruct（硅基流动）",
+      "model": "Qwen/Qwen3-VL-8B-Instruct",
+      "baseURL": "https://api.siliconflow.cn/v1",
+      "pricing": {
+        "currency": "USD",
+        "input": 0.18,
+        "output": 0.68
+      }
+    }
+  ],
+  "totals": [
+    {
+      "id": "plus",
+      "label": "qwen3-vl-plus（百炼）",
+      "ok": 4,
+      "total": 4,
+      "medianLatencyMs": 5236,
+      "inputTokens": 12122,
+      "outputTokens": 763,
+      "costUsd": 0.002743,
+      "schemaValid": 4
+    },
+    {
+      "id": "8b",
+      "label": "Qwen3-VL-8B-Instruct（硅基流动）",
+      "ok": 4,
+      "total": 4,
+      "medianLatencyMs": 6522,
+      "inputTokens": 1948,
+      "outputTokens": 615,
+      "costUsd": 0.000768,
+      "schemaValid": 4
+    }
+  ],
+  "images": [
+    {
+      "image": {
+        "name": "1.jpg",
+        "relPath": "img/1.jpg",
+        "bytes": 247452,
+        "sha256": "838eee3d43379f51f3a8dd24b759a7373c2cb6324793122106e4b7db71d64b5f"
+      },
+      "calls": {
+        "plus": {
+          "ok": true,
+          "status": 200,
+          "latencyMs": 5202,
+          "mode": "json_schema",
+          "retries": 0,
+          "usage": {
+            "prompt_tokens": 3210,
+            "completion_tokens": 186
+          },
+          "costUsd": 0.000704,
+          "raw": "{\n  \"body_type\": \"medium-sized, sturdy build\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"Shiba Inu\",\n  \"coat\": \"short to medium-length, dense\",\n  \"colors\": [\"red\", \"cream\", \"white\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [\"white muzzle and chest\", \"dark nose\", \"black lips\"],\n  \"ear_features\": \"erect, triangular, medium-sized ears with pink inner lining\",\n  \"eye_features\": \"dark brown, almond-shaped, alert expression\",\n  \"face_features\": [\"fox-like face\", \"defined stop\", \"slightly rounded cheeks\"],\n  \"summary\": \"A red-and-cream Shiba Inu with white markings on muzzle and chest, alert expression, tongue out, wearing a black collar at dusk.\"\n}",
+          "error": null,
+          "parsed": {
+            "body_type": "medium-sized, sturdy build",
+            "breed_confidence": 0.95,
+            "breed_guess": "Shiba Inu",
+            "coat": "short to medium-length, dense",
+            "colors": [
+              "red",
+              "cream",
+              "white"
+            ],
+            "confidence": 0.92,
+            "distinctive_marks": [
+              "white muzzle and chest",
+              "dark nose",
+              "black lips"
+            ],
+            "ear_features": "erect, triangular, medium-sized ears with pink inner lining",
+            "eye_features": "dark brown, almond-shaped, alert expression",
+            "face_features": [
+              "fox-like face",
+              "defined stop",
+              "slightly rounded cheeks"
+            ],
+            "summary": "A red-and-cream Shiba Inu with white markings on muzzle and chest, alert expression, tongue out, wearing a black collar at dusk."
+          },
+          "schemaValid": true,
+          "schemaIssues": [],
+          "lang": "英文"
+        },
+        "8b": {
+          "ok": true,
+          "status": 200,
+          "latencyMs": 4391,
+          "mode": "json_schema",
+          "retries": 0,
+          "usage": {
+            "prompt_tokens": 487,
+            "completion_tokens": 158
+          },
+          "costUsd": 0.000195,
+          "raw": "{\n  \"body_type\": \"中型犬\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\n    \"赤色\",\n    \"奶油白\"\n  ],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部有白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"微笑嘴型\"\n  ]\n  ,\n  \"summary\": \"一只赤色与奶油白相间的柴犬，立耳，圆脸，嘴角上扬，舌头伸出。\"\n}",
+          "error": null,
+          "parsed": {
+            "body_type": "中型犬",
+            "breed_confidence": 0.95,
+            "breed_guess": "柴犬",
+            "coat": "中长毛",
+            "colors": [
+              "赤色",
+              "奶油白"
+            ],
+            "confidence": 0.95,
+            "distinctive_marks": [
+              "面部有白色毛发"
+            ],
+            "ear_features": "立耳",
+            "eye_features": "黑色",
+            "face_features": [
+              "圆脸",
+              "微笑嘴型"
+            ],
+            "summary": "一只赤色与奶油白相间的柴犬，立耳，圆脸，嘴角上扬，舌头伸出。"
+          },
+          "schemaValid": true,
+          "schemaIssues": [],
+          "lang": "中文"
+        }
+      },
+      "diff": [
+        {
+          "key": "summary",
+          "label": "整体描述",
+          "kind": "textgen",
+          "a": "A red-and-cream Shiba Inu with white markings on muzzle and chest, alert expression, tongue out, wearing a black collar at dusk.",
+          "b": "一只赤色与奶油白相间的柴犬，立耳，圆脸，嘴角上扬，舌头伸出。",
+          "status": "表述不同"
+        },
+        {
+          "key": "breed_guess",
+          "label": "品种可能性",
+          "kind": "breed",
+          "a": "Shiba Inu",
+          "b": "柴犬",
+          "status": "一致"
+        },
+        {
+          "key": "breed_confidence",
+          "label": "品种置信度",
+          "kind": "num",
+          "a": 0.95,
+          "b": 0.95,
+          "status": "一致"
+        },
+        {
+          "key": "colors",
+          "label": "毛色",
+          "kind": "colors",
+          "a": [
+            "red",
+            "cream",
+            "white"
+          ],
+          "b": [
+            "赤色",
+            "奶油白"
+          ],
+          "status": "部分重叠 2/3"
+        },
+        {
+          "key": "face_features",
+          "label": "脸部特征",
+          "kind": "textgen",
+          "a": [
+            "fox-like face",
+            "defined stop",
+            "slightly rounded cheeks"
+          ],
+          "b": [
+            "圆脸",
+            "微笑嘴型"
+          ],
+          "status": "表述不同"
+        },
+        {
+          "key": "ear_features",
+          "label": "耳朵",
+          "kind": "textgen",
+          "a": "erect, triangular, medium-sized ears with pink inner lining",
+          "b": "立耳",
+          "status": "表述不同"
+        },
+        {
+          "key": "eye_features",
+          "label": "眼睛",
+          "kind": "textgen",
+          "a": "dark brown, almond-shaped, alert expression",
+          "b": "黑色",
+          "status": "表述不同"
+        },
+        {
+          "key": "body_type",
+          "label": "体型",
+          "kind": "textgen",
+          "a": "medium-sized, sturdy build",
+          "b": "中型犬",
+          "status": "表述不同"
+        },
+        {
+          "key": "coat",
+          "label": "毛发",
+          "kind": "textgen",
+          "a": "short to medium-length, dense",
+          "b": "中长毛",
+          "status": "表述不同"
+        },
+        {
+          "key": "distinctive_marks",
+          "label": "独特标记",
+          "kind": "marks",
+          "a": [
+            "white muzzle and chest",
+            "dark nose",
+            "black lips"
+          ],
+          "b": [
+            "面部有白色毛发"
+          ],
+          "status": "表述不同"
+        },
+        {
+          "key": "confidence",
+          "label": "整体置信度",
+          "kind": "num",
+          "a": 0.92,
+          "b": 0.95,
+          "status": "一致"
+        }
+      ],
+      "flags": []
+    },
+    {
+      "image": {
+        "name": "2.jpg",
+        "relPath": "img/2.jpg",
+        "bytes": 259136,
+        "sha256": "ae60838d70fceedeeb8bda3100921b558444f824d9ecefa7d4778f092931e097"
+      },
+      "calls": {
+        "plus": {
+          "ok": true,
+          "status": 200,
+          "latencyMs": 5270,
+          "mode": "json_schema",
+          "retries": 0,
+          "usage": {
+            "prompt_tokens": 3210,
+            "completion_tokens": 162
+          },
+          "costUsd": 0.000671,
+          "raw": "{\n  \"body_type\": \"中等健壮体型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [],\n  \"ear_features\": \"直立三角耳，耳尖略圆\",\n  \"eye_features\": \"杏仁形，深褐色\",\n  \"face_features\": [\"吻部较短\", \"面部轮廓清晰\", \"表情放松\"],\n  \"summary\": \"一只赤色与奶油白相间的短毛犬，坐姿端正，耳朵直立，舌头微露，背景为夜晚公园长椅\"\n}",
+          "error": null,
+          "parsed": {
+            "body_type": "中等健壮体型",
+            "breed_confidence": 0.95,
+            "breed_guess": "柴犬",
+            "coat": "短毛",
+            "colors": [
+              "赤色",
+              "奶油白"
+            ],
+            "confidence": 0.92,
+            "distinctive_marks": [],
+            "ear_features": "直立三角耳，耳尖略圆",
+            "eye_features": "杏仁形，深褐色",
+            "face_features": [
+              "吻部较短",
+              "面部轮廓清晰",
+              "表情放松"
+            ],
+            "summary": "一只赤色与奶油白相间的短毛犬，坐姿端正，耳朵直立，舌头微露，背景为夜晚公园长椅"
+          },
+          "schemaValid": true,
+          "schemaIssues": [],
+          "lang": "中文"
+        },
+        "8b": {
+          "ok": true,
+          "status": 200,
+          "latencyMs": 9797,
+          "mode": "json_schema",
+          "retries": 0,
+          "usage": {
+            "prompt_tokens": 487,
+            "completion_tokens": 160
+          },
+          "costUsd": 0.000196,
+          "raw": "{\n  \"body_type\": \"中型犬\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\n    \"赤色\"\n  ],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部有白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"深色\",\n  \"face_features\": [\n    \"扁平脸\",\n    \"口鼻部短\"\n  ],\n  \"summary\": \"一只赤色中型犬，面部有白色毛发，立耳，深色眼睛，口鼻部短，毛发中长。\"\n}",
+          "error": null,
+          "parsed": {
+            "body_type": "中型犬",
+            "breed_confidence": 0.95,
+            "breed_guess": "柴犬",
+            "coat": "中长毛",
+            "colors": [
+              "赤色"
+            ],
+            "confidence": 0.95,
+            "distinctive_marks": [
+              "面部有白色毛发"
+            ],
+            "ear_features": "立耳",
+            "eye_features": "深色",
+            "face_features": [
+              "扁平脸",
+              "口鼻部短"
+            ],
+            "summary": "一只赤色中型犬，面部有白色毛发，立耳，深色眼睛，口鼻部短，毛发中长。"
+          },
+          "schemaValid": true,
+          "schemaIssues": [],
+          "lang": "中文"
+        }
+      },
+      "diff": [
+        {
+          "key": "summary",
+          "label": "整体描述",
+          "kind": "textgen",
+          "a": "一只赤色与奶油白相间的短毛犬，坐姿端正，耳朵直立，舌头微露，背景为夜晚公园长椅",
+          "b": "一只赤色中型犬，面部有白色毛发，立耳，深色眼睛，口鼻部短，毛发中长。",
+          "status": "表述不同"
+        },
+        {
+          "key": "breed_guess",
+          "label": "品种可能性",
+          "kind": "breed",
+          "a": "柴犬",
+          "b": "柴犬",
+          "status": "一致"
+        },
+        {
+          "key": "breed_confidence",
+          "label": "品种置信度",
+          "kind": "num",
+          "a": 0.95,
+          "b": 0.95,
+          "status": "一致"
+        },
+        {
+          "key": "colors",
+          "label": "毛色",
+          "kind": "colors",
+          "a": [
+            "赤色",
+            "奶油白"
+          ],
+          "b": [
+            "赤色"
+          ],
+          "status": "部分重叠 1/2"
+        },
+        {
+          "key": "face_features",
+          "label": "脸部特征",
+          "kind": "textgen",
+          "a": [
+            "吻部较短",
+            "面部轮廓清晰",
+            "表情放松"
+          ],
+          "b": [
+            "扁平脸",
+            "口鼻部短"
+          ],
+          "status": "表述不同"
+        },
+        {
+          "key": "ear_features",
+          "label": "耳朵",
+          "kind": "textgen",
+          "a": "直立三角耳，耳尖略圆",
+          "b": "立耳",
+          "status": "表述不同"
+        },
+        {
+          "key": "eye_features",
+          "label": "眼睛",
+          "kind": "textgen",
+          "a": "杏仁形，深褐色",
+          "b": "深色",
+          "status": "表述不同"
+        },
+        {
+          "key": "body_type",
+          "label": "体型",
+          "kind": "textgen",
+          "a": "中等健壮体型",
+          "b": "中型犬",
+          "status": "表述不同"
+        },
+        {
+          "key": "coat",
+          "label": "毛发",
+          "kind": "textgen",
+          "a": "短毛",
+          "b": "中长毛",
+          "status": "表述不同"
+        },
+        {
+          "key": "distinctive_marks",
+          "label": "独特标记",
+          "kind": "marks",
+          "a": [],
+          "b": [
+            "面部有白色毛发"
+          ],
+          "status": "一方缺失"
+        },
+        {
+          "key": "confidence",
+          "label": "整体置信度",
+          "kind": "num",
+          "a": 0.92,
+          "b": 0.95,
+          "status": "一致"
+        }
+      ],
+      "flags": [
+        "独特标记一方为空一方非空（0 vs 1），非空一方存在凭空编造的可能，需人工看原图核对",
+        "毛发长度判断冲突：「短毛」 vs 「中长毛」，需对照原图判断哪一方更接近"
+      ]
+    },
+    {
+      "image": {
+        "name": "3.jpg",
+        "relPath": "img/3.jpg",
+        "bytes": 270258,
+        "sha256": "cdfd12a1cca59c56a3ff52e6b6a243b70ae2ad128c37d1079c2766756065c20f"
+      },
+      "calls": {
+        "plus": {
+          "ok": true,
+          "status": 200,
+          "latencyMs": 5117,
+          "mode": "json_schema",
+          "retries": 0,
+          "usage": {
+            "prompt_tokens": 2851,
+            "completion_tokens": 194
+          },
+          "costUsd": 0.000665,
+          "raw": "{\n  \"body_type\": \"中等体型，躯干紧凑\",\n  \"breed_confidence\": 0.9,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"短毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\"面部白色围巾状斑纹\", \"四肢末端白色袜子状斑纹\"],\n  \"ear_features\": \"三角形直立耳，耳尖略圆\",\n  \"eye_features\": \"深褐色杏仁眼，眼神专注\",\n  \"face_features\": [\"吻部较短\", \"鼻镜黑色\", \"面部轮廓清晰\"],\n  \"summary\": \"一只赤色与奶油白相间的短毛犬，坐姿端正，面部有典型白色围巾状斑纹，四肢末端为白色，耳朵直立，疑似柴犬。\"\n}",
+          "error": null,
+          "parsed": {
+            "body_type": "中等体型，躯干紧凑",
+            "breed_confidence": 0.9,
+            "breed_guess": "柴犬",
+            "coat": "短毛",
+            "colors": [
+              "赤色",
+              "奶油白"
+            ],
+            "confidence": 0.95,
+            "distinctive_marks": [
+              "面部白色围巾状斑纹",
+              "四肢末端白色袜子状斑纹"
+            ],
+            "ear_features": "三角形直立耳，耳尖略圆",
+            "eye_features": "深褐色杏仁眼，眼神专注",
+            "face_features": [
+              "吻部较短",
+              "鼻镜黑色",
+              "面部轮廓清晰"
+            ],
+            "summary": "一只赤色与奶油白相间的短毛犬，坐姿端正，面部有典型白色围巾状斑纹，四肢末端为白色，耳朵直立，疑似柴犬。"
+          },
+          "schemaValid": true,
+          "schemaIssues": [],
+          "lang": "中文"
+        },
+        "8b": {
+          "ok": true,
+          "status": 200,
+          "latencyMs": 3933,
+          "mode": "json_schema",
+          "retries": 0,
+          "usage": {
+            "prompt_tokens": 487,
+            "completion_tokens": 171
+          },
+          "costUsd": 0.000204,
+          "raw": "{\n  \"body_type\": \"中型犬\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部有白色毛发\",\n    \"耳朵尖端有白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\",\n    \"面部有白色毛发\"\n  ]\n  ,\n  \"summary\": \"一只赤色与奶油白相间的柴犬，坐姿，面部和耳朵尖端有白色毛发，立耳，黑眼睛。\"\n}",
+          "error": null,
+          "parsed": {
+            "body_type": "中型犬",
+            "breed_confidence": 0.95,
+            "breed_guess": "柴犬",
+            "coat": "中长毛",
+            "colors": [
+              "赤色",
+              "奶油白"
+            ],
+            "confidence": 0.95,
+            "distinctive_marks": [
+              "面部有白色毛发",
+              "耳朵尖端有白色毛发"
+            ],
+            "ear_features": "立耳",
+            "eye_features": "黑色",
+            "face_features": [
+              "圆脸",
+              "面部有白色毛发"
+            ],
+            "summary": "一只赤色与奶油白相间的柴犬，坐姿，面部和耳朵尖端有白色毛发，立耳，黑眼睛。"
+          },
+          "schemaValid": true,
+          "schemaIssues": [],
+          "lang": "中文"
+        }
+      },
+      "diff": [
+        {
+          "key": "summary",
+          "label": "整体描述",
+          "kind": "textgen",
+          "a": "一只赤色与奶油白相间的短毛犬，坐姿端正，面部有典型白色围巾状斑纹，四肢末端为白色，耳朵直立，疑似柴犬。",
+          "b": "一只赤色与奶油白相间的柴犬，坐姿，面部和耳朵尖端有白色毛发，立耳，黑眼睛。",
+          "status": "表述不同"
+        },
+        {
+          "key": "breed_guess",
+          "label": "品种可能性",
+          "kind": "breed",
+          "a": "柴犬",
+          "b": "柴犬",
+          "status": "一致"
+        },
+        {
+          "key": "breed_confidence",
+          "label": "品种置信度",
+          "kind": "num",
+          "a": 0.9,
+          "b": 0.95,
+          "status": "一致"
+        },
+        {
+          "key": "colors",
+          "label": "毛色",
+          "kind": "colors",
+          "a": [
+            "赤色",
+            "奶油白"
+          ],
+          "b": [
+            "赤色",
+            "奶油白"
+          ],
+          "status": "一致"
+        },
+        {
+          "key": "face_features",
+          "label": "脸部特征",
+          "kind": "textgen",
+          "a": [
+            "吻部较短",
+            "鼻镜黑色",
+            "面部轮廓清晰"
+          ],
+          "b": [
+            "圆脸",
+            "面部有白色毛发"
+          ],
+          "status": "表述不同"
+        },
+        {
+          "key": "ear_features",
+          "label": "耳朵",
+          "kind": "textgen",
+          "a": "三角形直立耳，耳尖略圆",
+          "b": "立耳",
+          "status": "表述不同"
+        },
+        {
+          "key": "eye_features",
+          "label": "眼睛",
+          "kind": "textgen",
+          "a": "深褐色杏仁眼，眼神专注",
+          "b": "黑色",
+          "status": "表述不同"
+        },
+        {
+          "key": "body_type",
+          "label": "体型",
+          "kind": "textgen",
+          "a": "中等体型，躯干紧凑",
+          "b": "中型犬",
+          "status": "表述不同"
+        },
+        {
+          "key": "coat",
+          "label": "毛发",
+          "kind": "textgen",
+          "a": "短毛",
+          "b": "中长毛",
+          "status": "表述不同"
+        },
+        {
+          "key": "distinctive_marks",
+          "label": "独特标记",
+          "kind": "marks",
+          "a": [
+            "面部白色围巾状斑纹",
+            "四肢末端白色袜子状斑纹"
+          ],
+          "b": [
+            "面部有白色毛发",
+            "耳朵尖端有白色毛发"
+          ],
+          "status": "表述不同"
+        },
+        {
+          "key": "confidence",
+          "label": "整体置信度",
+          "kind": "num",
+          "a": 0.95,
+          "b": 0.95,
+          "status": "一致"
+        }
+      ],
+      "flags": [
+        "毛发长度判断冲突：「短毛」 vs 「中长毛」，需对照原图判断哪一方更接近"
+      ]
+    },
+    {
+      "image": {
+        "name": "4.jpg",
+        "relPath": "img/4.jpg",
+        "bytes": 264146,
+        "sha256": "e8b7a3f34f8ae6ca2dc9d28f33ddd25fc489c8a7dd1930e465db6acd0659e837"
+      },
+      "calls": {
+        "plus": {
+          "ok": true,
+          "status": 200,
+          "latencyMs": 6474,
+          "mode": "json_schema",
+          "retries": 0,
+          "usage": {
+            "prompt_tokens": 2851,
+            "completion_tokens": 221
+          },
+          "costUsd": 0.000703,
+          "raw": "{\n  \"body_type\": \"中等体型，胸腔宽厚\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中等长度，蓬松\",\n  \"colors\": [\"赤色\", \"奶油白\"],\n  \"confidence\": 0.92,\n  \"distinctive_marks\": [\"面部白色围嘴状斑纹\", \"胸部及腹部为奶油白色\", \"前爪末端有浅色毛发过渡\"],\n  \"ear_features\": \"三角形直立耳，耳尖略圆，内侧毛色浅\",\n  \"eye_features\": \"深褐色杏仁眼，眼神明亮\",\n  \"face_features\": [\"吻部较短\", \"黑色鼻头\", \"口周有深色胡须斑\"],\n  \"summary\": \"一只赤色与奶油白相间的柴犬，仰卧于沙发上，张嘴露齿，表情活泼；毛发蓬松，四肢舒展，前爪可见浅色趾尖\"\n}",
+          "error": null,
+          "parsed": {
+            "body_type": "中等体型，胸腔宽厚",
+            "breed_confidence": 0.95,
+            "breed_guess": "柴犬",
+            "coat": "中等长度，蓬松",
+            "colors": [
+              "赤色",
+              "奶油白"
+            ],
+            "confidence": 0.92,
+            "distinctive_marks": [
+              "面部白色围嘴状斑纹",
+              "胸部及腹部为奶油白色",
+              "前爪末端有浅色毛发过渡"
+            ],
+            "ear_features": "三角形直立耳，耳尖略圆，内侧毛色浅",
+            "eye_features": "深褐色杏仁眼，眼神明亮",
+            "face_features": [
+              "吻部较短",
+              "黑色鼻头",
+              "口周有深色胡须斑"
+            ],
+            "summary": "一只赤色与奶油白相间的柴犬，仰卧于沙发上，张嘴露齿，表情活泼；毛发蓬松，四肢舒展，前爪可见浅色趾尖"
+          },
+          "schemaValid": true,
+          "schemaIssues": [],
+          "lang": "中文"
+        },
+        "8b": {
+          "ok": true,
+          "status": 200,
+          "latencyMs": 8653,
+          "mode": "json_schema",
+          "retries": 0,
+          "usage": {
+            "prompt_tokens": 487,
+            "completion_tokens": 126
+          },
+          "costUsd": 0.000173,
+          "raw": "{\n  \"body_type\": \"中等体型\",\n  \"breed_confidence\": 0.95,\n  \"breed_guess\": \"柴犬\",\n  \"coat\": \"中长毛\",\n  \"colors\": [\n    \"赤色\",\n    \"奶油白\"\n  ],\n  \"confidence\": 0.95,\n  \"distinctive_marks\": [\n    \"面部有白色毛发\"\n  ],\n  \"ear_features\": \"立耳\",\n  \"eye_features\": \"黑色\",\n  \"face_features\": [\n    \"圆脸\"\n  ],\n  \"summary\": null\n}",
+          "error": null,
+          "parsed": {
+            "body_type": "中等体型",
+            "breed_confidence": 0.95,
+            "breed_guess": "柴犬",
+            "coat": "中长毛",
+            "colors": [
+              "赤色",
+              "奶油白"
+            ],
+            "confidence": 0.95,
+            "distinctive_marks": [
+              "面部有白色毛发"
+            ],
+            "ear_features": "立耳",
+            "eye_features": "黑色",
+            "face_features": [
+              "圆脸"
+            ],
+            "summary": null
+          },
+          "schemaValid": true,
+          "schemaIssues": [],
+          "lang": "中文"
+        }
+      },
+      "diff": [
+        {
+          "key": "summary",
+          "label": "整体描述",
+          "kind": "textgen",
+          "a": "一只赤色与奶油白相间的柴犬，仰卧于沙发上，张嘴露齿，表情活泼；毛发蓬松，四肢舒展，前爪可见浅色趾尖",
+          "b": null,
+          "status": "一方缺失"
+        },
+        {
+          "key": "breed_guess",
+          "label": "品种可能性",
+          "kind": "breed",
+          "a": "柴犬",
+          "b": "柴犬",
+          "status": "一致"
+        },
+        {
+          "key": "breed_confidence",
+          "label": "品种置信度",
+          "kind": "num",
+          "a": 0.95,
+          "b": 0.95,
+          "status": "一致"
+        },
+        {
+          "key": "colors",
+          "label": "毛色",
+          "kind": "colors",
+          "a": [
+            "赤色",
+            "奶油白"
+          ],
+          "b": [
+            "赤色",
+            "奶油白"
+          ],
+          "status": "一致"
+        },
+        {
+          "key": "face_features",
+          "label": "脸部特征",
+          "kind": "textgen",
+          "a": [
+            "吻部较短",
+            "黑色鼻头",
+            "口周有深色胡须斑"
+          ],
+          "b": [
+            "圆脸"
+          ],
+          "status": "表述不同"
+        },
+        {
+          "key": "ear_features",
+          "label": "耳朵",
+          "kind": "textgen",
+          "a": "三角形直立耳，耳尖略圆，内侧毛色浅",
+          "b": "立耳",
+          "status": "表述不同"
+        },
+        {
+          "key": "eye_features",
+          "label": "眼睛",
+          "kind": "textgen",
+          "a": "深褐色杏仁眼，眼神明亮",
+          "b": "黑色",
+          "status": "表述不同"
+        },
+        {
+          "key": "body_type",
+          "label": "体型",
+          "kind": "textgen",
+          "a": "中等体型，胸腔宽厚",
+          "b": "中等体型",
+          "status": "表述不同"
+        },
+        {
+          "key": "coat",
+          "label": "毛发",
+          "kind": "textgen",
+          "a": "中等长度，蓬松",
+          "b": "中长毛",
+          "status": "表述不同"
+        },
+        {
+          "key": "distinctive_marks",
+          "label": "独特标记",
+          "kind": "marks",
+          "a": [
+            "面部白色围嘴状斑纹",
+            "胸部及腹部为奶油白色",
+            "前爪末端有浅色毛发过渡"
+          ],
+          "b": [
+            "面部有白色毛发"
+          ],
+          "status": "表述不同"
+        },
+        {
+          "key": "confidence",
+          "label": "整体置信度",
+          "kind": "num",
+          "a": 0.92,
+          "b": 0.95,
+          "status": "一致"
+        }
+      ],
+      "flags": [
+        "整体描述一方为空（null），另一方有输出"
+      ]
+    }
+  ]
+}

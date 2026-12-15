@@ -1,0 +1,94 @@
+@import "tailwindcss";
+
+@theme inline {
+  --color-background: #f7f1e7;
+  --color-surface: #fffcf6;
+  --color-ink: #221c16;
+  --color-ink-soft: #4d4239;
+  --color-muted: #8b7a67;
+  --color-line: #e5d8c6;
+  --color-accent: #b05f39;
+  --color-accent-deep: #8d4726;
+  --color-accent-soft: #f0e0cf;
+  --color-leaf: #68795a;
+  --color-leaf-soft: #e6ebde;
+
+  --font-display: "Songti SC", "Noto Serif SC", "Iowan Old Style", "Palatino Linotype",
+    Georgia, serif;
+  --font-sans: -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB",
+    "Microsoft YaHei", "Segoe UI", sans-serif;
+}
+
+html {
+  background: var(--color-background);
+}
+
+body {
+  font-family: var(--font-sans);
+  color: var(--color-ink);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: #e8c9b2;
+  color: #221c16;
+}
+
+:focus-visible {
+  outline: 2px solid #b05f39;
+  outline-offset: 3px;
+}
+
+.font-display {
+  font-family: var(--font-display);
+  letter-spacing: -0.015em;
+}
+
+.hairline {
+  border-color: color-mix(in srgb, var(--color-line) 85%, transparent);
+}
+
+.grain {
+  background-image: radial-gradient(rgba(120, 96, 70, 0.055) 1px, transparent 1px);
+  background-size: 18px 18px;
+}
+
+.text-balance {
+  text-wrap: balance;
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.animate-rise {
+  animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+@keyframes breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+.animate-breathe {
+  animation: breathe 2.4s ease-in-out infinite;
+}
+
+/* 细滚动条，接近纸面质感 */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: #d8c7b2 transparent;
+}

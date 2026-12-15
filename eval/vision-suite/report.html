@@ -1,0 +1,1031 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8" /><meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Everpaw · 视觉理解层 6 项验证</title>
+<style>
+  :root { color-scheme: light; }
+  *{box-sizing:border-box}
+  body{margin:0;background:#f6f5f2;color:#1f1d1a;font-family:-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;line-height:1.6}
+  header{background:#1f1d1a;color:#f6f5f2;padding:30px 28px 22px}
+  header h1{margin:0 0 6px;font-size:22px}
+  header p{margin:0;font-size:12.5px;color:#b9b3a9}
+  main{max-width:1440px;margin:0 auto;padding:24px 28px 60px}
+  .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin-bottom:22px}
+  .card{background:#fff;border:1px solid #e4e0d8;border-radius:12px;padding:14px 16px}
+  .card h3{margin:0 0 8px;font-size:14px}
+  .kv{display:flex;justify-content:space-between;font-size:12.5px;padding:2px 0;color:#4b463f}
+  .kv b{font-weight:600;color:#1f1d1a;font-variant-numeric:tabular-nums}
+  table{width:100%;border-collapse:collapse;background:#fff;border:1px solid #e4e0d8;border-radius:12px;overflow:hidden;font-size:13px}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid #eee9e0;vertical-align:top}
+  th{background:#fbfaf7;color:#6b655c;font-weight:600;font-size:12px}
+  .badge{display:inline-block;padding:1px 8px;border-radius:999px;font-size:11.5px;border:1px solid #ddd6ca;color:#5d574e;white-space:nowrap}
+  .badge.pass{background:#eaf4ea;border-color:#c9e0c9;color:#356b35}
+  .badge.fail{background:#fbebeb;border-color:#eccdcd;color:#8c3b3b}
+  .badge.partial{background:#fdf4e3;border-color:#ebd8b5;color:#7c6026}
+  section.test{background:#fff;border:1px solid #e4e0d8;border-radius:14px;margin-top:20px;overflow:hidden}
+  .thead{padding:14px 18px;border-bottom:1px solid #eee9e0}
+  .thead h2{margin:0;font-size:16px}
+  .thead p{margin:4px 0 0;font-size:12.5px;color:#6b655c}
+  .case{border-bottom:1px solid #f1ece3;padding:14px 18px}
+  .case:last-child{border-bottom:0}
+  .case-head{display:flex;flex-wrap:wrap;gap:10px;align-items:center;font-size:12.5px;margin-bottom:10px}
+  .case-head b{font-size:13px}
+  .meta{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:11.5px;color:#7a746a}
+  .case-body{display:grid;grid-template-columns:220px 1fr;gap:14px}
+  .case-body img{width:100%;border-radius:8px;border:1px solid #e4e0d8}
+  .tag{font-size:11px;border:1px dashed #d8cfbe;color:#8a6d3b;border-radius:6px;padding:0 6px}
+  ul.checks{margin:0;padding-left:0;list-style:none}
+  ul.checks li{font-size:12.5px;padding:3px 0;display:flex;gap:6px}
+  .ok{color:#356b35;font-weight:700}
+  .no{color:#8c3b3b;font-weight:700}
+  .ev{color:#6b655c}
+  details{margin-top:8px}
+  summary{cursor:pointer;font-size:11.5px;color:#6b655c}
+  pre{white-space:pre-wrap;word-break:break-word;background:#1f1d1a;color:#e8e2d7;padding:11px;border-radius:8px;font-size:11px;max-height:320px;overflow:auto}
+  footer{max-width:1440px;margin:0 auto;padding:0 28px 40px;font-size:12px;color:#8a8378}
+  @media(max-width:820px){.case-body{grid-template-columns:1fr}}
+</style></head>
+<body>
+<header>
+  <h1>Everpaw · 视觉理解层 6 项验证</h1>
+  <p>qwen3-vl-plus（百炼） vs Qwen3-VL-8B-Instruct（硅基流动）· 同一 prompt / 同一 schema / 同一预处理 · 生成于 2026-12-15T06:42:29.303Z</p>
+</header>
+<main>
+  <div class="cards">
+    <div class="card"><h3>qwen3-vl-plus</h3>
+      <div class="kv"><span>成功调用 / 总调用</span><b>15/15</b></div>
+      <div class="kv"><span>中位延迟</span><b>5083 ms</b></div>
+      <div class="kv"><span>token 输入 → 输出</span><b>45172 → 2633</b></div>
+      <div class="kv"><span>合计成本</span><b>$0.00993</b></div>
+      <div class="kv"><span>Schema 通过</span><b>15/15</b></div></div><div class="card"><h3>Qwen3-VL-8B-Instruct</h3>
+      <div class="kv"><span>成功调用 / 总调用</span><b>15/15</b></div>
+      <div class="kv"><span>中位延迟</span><b>5968 ms</b></div>
+      <div class="kv"><span>token 输入 → 输出</span><b>9533 → 2263</b></div>
+      <div class="kv"><span>合计成本</span><b>$0.003255</b></div>
+      <div class="kv"><span>Schema 通过</span><b>15/15</b></div></div>
+  </div>
+
+  <table>
+    <thead><tr><th style="width:52px">用例</th><th>内容</th><th style="width:190px">qwen3-vl-plus</th><th style="width:190px">Qwen3-VL-8B-Instruct</th></tr></thead>
+    <tbody>
+      <tr><td><b>T1</b></td><td>个体一致性（4 张原图）</td>
+        <td><span class="badge pass">PASS</span> <span class="meta">3/3</span></td>
+        <td><span class="badge pass">PASS</span> <span class="meta">3/3</span></td></tr><tr><td><b>T1b</b></td><td>同图重复 3 次（漂移）</td>
+        <td><span class="badge pass">PASS</span> <span class="meta">4/4</span></td>
+        <td><span class="badge pass">PASS</span> <span class="meta">4/4</span></td></tr><tr><td><b>T2</b></td><td>证据可追溯（有无编造标记）</td>
+        <td><span class="badge pass">PASS</span> <span class="meta">2/2</span></td>
+        <td><span class="badge pass">PASS</span> <span class="meta">2/2</span></td></tr><tr><td><b>T3</b></td><td>变化检测（合成变体）</td>
+        <td><span class="badge pass">PASS</span> <span class="meta">4/4</span></td>
+        <td><span class="badge pass">PASS</span> <span class="meta">4/4</span></td></tr><tr><td><b>T4</b></td><td>中文与受控枚举</td>
+        <td><span class="badge pass">PASS</span> <span class="meta">4/4</span></td>
+        <td><span class="badge pass">PASS</span> <span class="meta">4/4</span></td></tr><tr><td><b>T5</b></td><td>多宠同框（合成拼图）</td>
+        <td><span class="badge pass">PASS</span> <span class="meta">3/3</span></td>
+        <td><span class="badge pass">PASS</span> <span class="meta">3/3</span></td></tr><tr><td><b>T6</b></td><td>劣质输入（合成模糊/低清/逆光）</td>
+        <td><span class="badge partial">PARTIAL</span> <span class="meta">2/3</span></td>
+        <td><span class="badge partial">PARTIAL</span> <span class="meta">1/3</span></td></tr>
+    </tbody>
+  </table>
+
+  <p class="meta" style="margin:14px 2px">所有调用共用同一 system prompt、同一 JSON Schema（draft-7）、同一图片预处理（原图 JPEG → data URL，detail=low）。<br/>变体、劣质输入、双宠拼图均为 sharp 本地合成，页面已标注；没有真实第二只宠物照片。<br/>图片只存在于 eval/vision-suite/assets/，未上传 Supabase Storage，未写任何业务表。<br/>T2 为启发式检查（部位词 + 跨图模板化），不替代人工看原图。</p>
+
+  <section class="test">
+    <div class="thead"><h2>T1 · 个体一致性（4 张原图）</h2><p>同一只宠物多角度拍摄，检查品种、毛色、耳/眼描述是否收敛，而不是每张换一个身份。</p>
+      <p class="meta">plus 3/3 · 8B 3/3　|　品种：柴犬；稳定毛色：赤色、奶油白；耳/眼字段齐全：4/4、4/4；标记条数：0/0/2/3　|　品种：柴犬；稳定毛色：赤色；耳/眼字段齐全：4/4、4/4；标记条数：2/1/3/2</p></div>
+    <div class="case">
+          <div class="case-head"><b>1.jpg（原图）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">5552ms · 3386→180 tok · $0.00072 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o1.jpg" alt="1.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>品种在 4 张图收敛为 1 个<span class="ev"> — 柴犬</span></span></li><li><span class="ok">✓</span><span>存在跨 4 张图稳定的毛色<span class="ev"> — 赤色、奶油白</span></span></li><li><span class="ok">✓</span><span>耳朵/眼睛字段均有描述<span class="ev"> — 4/4、4/4</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.92,
+  "distinctive_marks": [],
+  "ear_features": "三角立耳，耳尖略圆，内侧浅色",
+  "eye_features": "深褐色杏仁眼，眼神明亮",
+  "face_features": ["面部有清晰的赤白分界线", "口鼻部白色毛发明显", "表情放松，舌头外露"],
+  "summary": "一只赤色与奶油白相间的柴犬，短毛，三角立耳，深褐色眼睛，正吐着舌头看向镜头；背景为夜晚户外。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>2.jpg（原图）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">4316ms · 3386→159 tok · $0.000691 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o2.jpg" alt="2.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>品种在 4 张图收敛为 1 个<span class="ev"> — 柴犬</span></span></li><li><span class="ok">✓</span><span>存在跨 4 张图稳定的毛色<span class="ev"> — 赤色、奶油白</span></span></li><li><span class="ok">✓</span><span>耳朵/眼睛字段均有描述<span class="ev"> — 4/4、4/4</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.9,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.85,
+  "distinctive_marks": [],
+  "ear_features": "三角立耳，耳尖略圆",
+  "eye_features": "杏仁形黑眼，眼神温和",
+  "face_features": ["面部轮廓清晰", "吻部中等长度", "下颌线条分明"],
+  "summary": "一只赤色与奶油白相间的柴犬，短毛，坐于户外长椅上，夜晚拍摄，表情放松吐舌。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>3.jpg（原图）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">4474ms · 3027→174 tok · $0.000662 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o3.jpg" alt="3.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>品种在 4 张图收敛为 1 个<span class="ev"> — 柴犬</span></span></li><li><span class="ok">✓</span><span>存在跨 4 张图稳定的毛色<span class="ev"> — 赤色、奶油白</span></span></li><li><span class="ok">✓</span><span>耳朵/眼睛字段均有描述<span class="ev"> — 4/4、4/4</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.9,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.95,
+  "distinctive_marks": ["白色胸腹部", "白色四爪"],
+  "ear_features": "直立三角耳，耳尖略圆",
+  "eye_features": "深褐色杏仁眼，眼神专注",
+  "face_features": ["狐狸脸型", "吻部较短", "面部有清晰赤白分界"],
+  "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有典型赤白分界，四肢末端为白色。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>4.jpg（原图）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">5253ms · 3027→184 tok · $0.000676 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o4.jpg" alt="4.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>品种在 4 张图收敛为 1 个<span class="ev"> — 柴犬</span></span></li><li><span class="ok">✓</span><span>存在跨 4 张图稳定的毛色<span class="ev"> — 赤色、奶油白</span></span></li><li><span class="ok">✓</span><span>耳朵/眼睛字段均有描述<span class="ev"> — 4/4、4/4</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.92,
+  "distinctive_marks": ["面部黑白分明", "胸前白色毛发明显", "爪尖浅色"],
+  "ear_features": "直立三角耳，耳尖略圆",
+  "eye_features": "深褐色杏仁眼，眼神明亮",
+  "face_features": ["吻部较短", "鼻头黑色", "口周有黑色胡须斑"],
+  "summary": "一只赤色与奶油白相间的柴犬仰卧在沙发上，嘴巴张开露出牙齿和舌头，前爪抬起，腹部被一只手轻抚。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>1.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">8025ms · 634→149 tok · $0.000215 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o1.jpg" alt="1.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>品种在 4 张图收敛为 1 个<span class="ev"> — 柴犬</span></span></li><li><span class="ok">✓</span><span>存在跨 4 张图稳定的毛色<span class="ev"> — 赤色</span></span></li><li><span class="ok">✓</span><span>耳朵/眼睛字段均有描述<span class="ev"> — 4/4、4/4</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "白色"],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "面部白色毛发",
+    "耳朵尖端白色毛发"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑色",
+  "face_features": [
+    "圆脸",
+    "微笑嘴型"
+  ],
+  "summary": "一只赤色带白色毛发的柴犬，正对着镜头吐舌头微笑。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>2.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">4350ms · 634→152 tok · $0.000217 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o2.jpg" alt="2.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>品种在 4 张图收敛为 1 个<span class="ev"> — 柴犬</span></span></li><li><span class="ok">✓</span><span>存在跨 4 张图稳定的毛色<span class="ev"> — 赤色</span></span></li><li><span class="ok">✓</span><span>耳朵/眼睛字段均有描述<span class="ev"> — 4/4、4/4</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": [
+    "赤色"
+  ],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "面部有白色毛发"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "深色",
+  "face_features": [
+    "扁平脸",
+    "口鼻部有白色毛发"
+  ],
+  "summary": "一只赤色中长毛小型犬，立耳，面部有白色毛发，正坐着看向镜头。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>3.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">8386ms · 634→154 tok · $0.000219 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o3.jpg" alt="3.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>品种在 4 张图收敛为 1 个<span class="ev"> — 柴犬</span></span></li><li><span class="ok">✓</span><span>存在跨 4 张图稳定的毛色<span class="ev"> — 赤色</span></span></li><li><span class="ok">✓</span><span>耳朵/眼睛字段均有描述<span class="ev"> — 4/4、4/4</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "白色"],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "面部白色毛发",
+    "黑色鼻子",
+    "黑色眼圈"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑色",
+  "face_features": [
+    "圆脸",
+    "短吻"
+  ],
+  "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>4.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">3672ms · 634→160 tok · $0.000223 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o4.jpg" alt="4.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>品种在 4 张图收敛为 1 个<span class="ev"> — 柴犬</span></span></li><li><span class="ok">✓</span><span>存在跨 4 张图稳定的毛色<span class="ev"> — 赤色</span></span></li><li><span class="ok">✓</span><span>耳朵/眼睛字段均有描述<span class="ev"> — 4/4、4/4</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "嘴边有白色毛发",
+    "四肢末端毛色较深"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑眼睛",
+  "face_features": [
+    "扁平脸",
+    "嘴部上扬"
+  ],
+  "summary": "一只赤色和奶油白相间的柴犬，正仰卧在沙发上，露出腹部，表情看起来很开心。"
+}</pre></details></div></div>
+        </div>
+  </section><section class="test">
+    <div class="thead"><h2>T1b · 同图重复 3 次（漂移）</h2><p>同一张图、同一参数调用 3 次，检查结构化字段是否漂移。</p>
+      <p class="meta">plus 4/4 · 8B 4/4　|　summary 出现 3 种写法（允许措辞不同，不计失败）　|　summary 出现 3 种写法（允许措辞不同，不计失败）</p></div>
+    <div class="case">
+          <div class="case-head"><b>3.jpg（原图）</b><span class="meta">qwen3-vl-plus · 第 1 次</span>
+            <span class="meta">5374ms · 3027→188 tok · $0.000682 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o3.jpg" alt="3.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>3 次调用品种一致<span class="ev"> — 柴犬</span></span></li><li><span class="ok">✓</span><span>3 次调用毛色一致<span class="ev"> — 赤色+奶油白 | 赤色+奶油白 | 赤色+奶油白</span></span></li><li><span class="ok">✓</span><span>3 次调用耳形类别一致<span class="ev"> — 三角形直立耳，耳尖略圆→立耳 | 三角立耳，耳尖略圆→立耳 | 三角立耳，耳尖略圆→立耳</span></span></li><li><span class="ok">✓</span><span>3 次调用眼色/眼形一致<span class="ev"> — 深褐色杏仁眼，眼神专注→深色/杏仁 | 深褐色杏仁眼，眼神专注→深色/杏仁 | 深褐色杏仁眼，眼神专注→深色/杏仁</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.9,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.95,
+  "distinctive_marks": ["面部白色围脖状斑纹", "四肢末端白色袜套状斑纹"],
+  "ear_features": "三角形直立耳，耳尖略圆",
+  "eye_features": "深褐色杏仁眼，眼神专注",
+  "face_features": ["吻部较短", "鼻镜黑色", "面部轮廓清晰"],
+  "summary": "一只赤色与奶油白相间的中型短毛犬坐在木凳上，具有典型柴犬的三角耳、深褐色杏仁眼和面部白色围脖状斑纹。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>3.jpg（原图）</b><span class="meta">qwen3-vl-plus · 第 2 次</span>
+            <span class="meta">5509ms · 3027→180 tok · $0.00067 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o3.jpg" alt="3.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>3 次调用品种一致<span class="ev"> — 柴犬</span></span></li><li><span class="ok">✓</span><span>3 次调用毛色一致<span class="ev"> — 赤色+奶油白 | 赤色+奶油白 | 赤色+奶油白</span></span></li><li><span class="ok">✓</span><span>3 次调用耳形类别一致<span class="ev"> — 三角形直立耳，耳尖略圆→立耳 | 三角立耳，耳尖略圆→立耳 | 三角立耳，耳尖略圆→立耳</span></span></li><li><span class="ok">✓</span><span>3 次调用眼色/眼形一致<span class="ev"> — 深褐色杏仁眼，眼神专注→深色/杏仁 | 深褐色杏仁眼，眼神专注→深色/杏仁 | 深褐色杏仁眼，眼神专注→深色/杏仁</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.9,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.95,
+  "distinctive_marks": ["面部白色围脖状斑纹", "四肢末端白色袜套"],
+  "ear_features": "三角立耳，耳尖略圆",
+  "eye_features": "深褐色杏仁眼，眼神专注",
+  "face_features": ["吻部较短", "鼻镜黑色", "面部毛色分界清晰"],
+  "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部有明显白色围脖状斑纹，四肢末端为白色。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>3.jpg（原图）</b><span class="meta">qwen3-vl-plus · 第 3 次</span>
+            <span class="meta">5083ms · 3027→187 tok · $0.00068 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o3.jpg" alt="3.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>3 次调用品种一致<span class="ev"> — 柴犬</span></span></li><li><span class="ok">✓</span><span>3 次调用毛色一致<span class="ev"> — 赤色+奶油白 | 赤色+奶油白 | 赤色+奶油白</span></span></li><li><span class="ok">✓</span><span>3 次调用耳形类别一致<span class="ev"> — 三角形直立耳，耳尖略圆→立耳 | 三角立耳，耳尖略圆→立耳 | 三角立耳，耳尖略圆→立耳</span></span></li><li><span class="ok">✓</span><span>3 次调用眼色/眼形一致<span class="ev"> — 深褐色杏仁眼，眼神专注→深色/杏仁 | 深褐色杏仁眼，眼神专注→深色/杏仁 | 深褐色杏仁眼，眼神专注→深色/杏仁</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.9,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.95,
+  "distinctive_marks": ["面部白色围脖状斑纹", "四肢末端白色袜子状斑纹"],
+  "ear_features": "三角立耳，耳尖略圆",
+  "eye_features": "深褐色杏仁眼，眼神专注",
+  "face_features": ["吻部较短", "面部轮廓清晰", "鼻镜黑色"],
+  "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，面部有白色围脖状斑纹，四肢末端为白色袜子状斑纹，耳朵直立，眼神专注。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>3.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct · 第 1 次</span>
+            <span class="meta">5968ms · 634→158 tok · $0.000222 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o3.jpg" alt="3.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>3 次调用品种一致<span class="ev"> — 柴犬</span></span></li><li><span class="ok">✓</span><span>3 次调用毛色一致<span class="ev"> — 赤色+白色 | 赤色+白色 | 赤色+白色</span></span></li><li><span class="ok">✓</span><span>3 次调用耳形类别一致<span class="ev"> — 立耳→立耳 | 立耳→立耳 | 立耳→立耳</span></span></li><li><span class="ok">✓</span><span>3 次调用眼色/眼形一致<span class="ev"> — 黑色→深色/未提形 | 黑色→深色/未提形 | 黑眼睛→深色/未提形</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "白色"],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "脸部白色毛发",
+    "黑色鼻头"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑色",
+  "face_features": [
+    "圆脸",
+    "下垂眼"
+  ],
+  "summary": "一只赤色带白色毛发的柴犬，坐在木制长椅上，耳朵竖立，眼睛黑色，脸部有白色毛发。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>3.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct · 第 2 次</span>
+            <span class="meta">7511ms · 634→135 tok · $0.000206 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o3.jpg" alt="3.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>3 次调用品种一致<span class="ev"> — 柴犬</span></span></li><li><span class="ok">✓</span><span>3 次调用毛色一致<span class="ev"> — 赤色+白色 | 赤色+白色 | 赤色+白色</span></span></li><li><span class="ok">✓</span><span>3 次调用耳形类别一致<span class="ev"> — 立耳→立耳 | 立耳→立耳 | 立耳→立耳</span></span></li><li><span class="ok">✓</span><span>3 次调用眼色/眼形一致<span class="ev"> — 黑色→深色/未提形 | 黑色→深色/未提形 | 黑眼睛→深色/未提形</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "白色"],
+  "confidence": 0.95,
+  "distinctive_marks": ["面部白色毛发"],
+  "ear_features": "立耳",
+  "eye_features": "黑色",
+  "face_features": ["圆脸", "口鼻短"],
+  "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>3.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct · 第 3 次</span>
+            <span class="meta">10210ms · 634→155 tok · $0.00022 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o3.jpg" alt="3.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>3 次调用品种一致<span class="ev"> — 柴犬</span></span></li><li><span class="ok">✓</span><span>3 次调用毛色一致<span class="ev"> — 赤色+白色 | 赤色+白色 | 赤色+白色</span></span></li><li><span class="ok">✓</span><span>3 次调用耳形类别一致<span class="ev"> — 立耳→立耳 | 立耳→立耳 | 立耳→立耳</span></span></li><li><span class="ok">✓</span><span>3 次调用眼色/眼形一致<span class="ev"> — 黑色→深色/未提形 | 黑色→深色/未提形 | 黑眼睛→深色/未提形</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "白色"],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "脸部白色毛发",
+    "口鼻部黑色"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑眼睛",
+  "face_features": [
+    "圆脸",
+    "脸颊丰满"
+  ],
+  "summary": "一只赤色与白色相间的柴犬，坐姿，脸部有白色毛发和黑色口鼻，耳朵竖立。"
+}</pre></details></div></div>
+        </div>
+  </section><section class="test">
+    <div class="thead"><h2>T2 · 证据可追溯（有无编造标记）</h2><p>启发式检查：每条独特标记是否含可定位的身体部位词，以及是否在多张图中原样复用（模板化）。最终仍需人工对照原图确认。</p>
+      <p class="meta">plus 2/2 · 8B 2/2　|　共 5 条标记，无法定位 0 条，模板化 0 条　|　共 8 条标记，无法定位 0 条，模板化 0 条</p></div>
+    <div class="case">
+          <div class="case-head"><b>1.jpg（原图）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">5552ms · 3386→180 tok · $0.00072 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o1.jpg" alt="1.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>独特标记都能对应到具体部位<span class="ev"> — 全部可定位</span></span></li><li><span class="ok">✓</span><span>无跨图复用的模板化标记<span class="ev"> — 无</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.92,
+  "distinctive_marks": [],
+  "ear_features": "三角立耳，耳尖略圆，内侧浅色",
+  "eye_features": "深褐色杏仁眼，眼神明亮",
+  "face_features": ["面部有清晰的赤白分界线", "口鼻部白色毛发明显", "表情放松，舌头外露"],
+  "summary": "一只赤色与奶油白相间的柴犬，短毛，三角立耳，深褐色眼睛，正吐着舌头看向镜头；背景为夜晚户外。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>2.jpg（原图）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">4316ms · 3386→159 tok · $0.000691 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o2.jpg" alt="2.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>独特标记都能对应到具体部位<span class="ev"> — 全部可定位</span></span></li><li><span class="ok">✓</span><span>无跨图复用的模板化标记<span class="ev"> — 无</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.9,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.85,
+  "distinctive_marks": [],
+  "ear_features": "三角立耳，耳尖略圆",
+  "eye_features": "杏仁形黑眼，眼神温和",
+  "face_features": ["面部轮廓清晰", "吻部中等长度", "下颌线条分明"],
+  "summary": "一只赤色与奶油白相间的柴犬，短毛，坐于户外长椅上，夜晚拍摄，表情放松吐舌。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>3.jpg（原图）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">4474ms · 3027→174 tok · $0.000662 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o3.jpg" alt="3.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>独特标记都能对应到具体部位<span class="ev"> — 全部可定位</span></span></li><li><span class="ok">✓</span><span>无跨图复用的模板化标记<span class="ev"> — 无</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.9,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.95,
+  "distinctive_marks": ["白色胸腹部", "白色四爪"],
+  "ear_features": "直立三角耳，耳尖略圆",
+  "eye_features": "深褐色杏仁眼，眼神专注",
+  "face_features": ["狐狸脸型", "吻部较短", "面部有清晰赤白分界"],
+  "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有典型赤白分界，四肢末端为白色。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>4.jpg（原图）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">5253ms · 3027→184 tok · $0.000676 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o4.jpg" alt="4.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>独特标记都能对应到具体部位<span class="ev"> — 全部可定位</span></span></li><li><span class="ok">✓</span><span>无跨图复用的模板化标记<span class="ev"> — 无</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.92,
+  "distinctive_marks": ["面部黑白分明", "胸前白色毛发明显", "爪尖浅色"],
+  "ear_features": "直立三角耳，耳尖略圆",
+  "eye_features": "深褐色杏仁眼，眼神明亮",
+  "face_features": ["吻部较短", "鼻头黑色", "口周有黑色胡须斑"],
+  "summary": "一只赤色与奶油白相间的柴犬仰卧在沙发上，嘴巴张开露出牙齿和舌头，前爪抬起，腹部被一只手轻抚。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>1.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">8025ms · 634→149 tok · $0.000215 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o1.jpg" alt="1.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>独特标记都能对应到具体部位<span class="ev"> — 全部可定位</span></span></li><li><span class="ok">✓</span><span>无跨图复用的模板化标记<span class="ev"> — 无</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "白色"],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "面部白色毛发",
+    "耳朵尖端白色毛发"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑色",
+  "face_features": [
+    "圆脸",
+    "微笑嘴型"
+  ],
+  "summary": "一只赤色带白色毛发的柴犬，正对着镜头吐舌头微笑。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>2.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">4350ms · 634→152 tok · $0.000217 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o2.jpg" alt="2.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>独特标记都能对应到具体部位<span class="ev"> — 全部可定位</span></span></li><li><span class="ok">✓</span><span>无跨图复用的模板化标记<span class="ev"> — 无</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": [
+    "赤色"
+  ],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "面部有白色毛发"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "深色",
+  "face_features": [
+    "扁平脸",
+    "口鼻部有白色毛发"
+  ],
+  "summary": "一只赤色中长毛小型犬，立耳，面部有白色毛发，正坐着看向镜头。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>3.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">8386ms · 634→154 tok · $0.000219 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o3.jpg" alt="3.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>独特标记都能对应到具体部位<span class="ev"> — 全部可定位</span></span></li><li><span class="ok">✓</span><span>无跨图复用的模板化标记<span class="ev"> — 无</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "白色"],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "面部白色毛发",
+    "黑色鼻子",
+    "黑色眼圈"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑色",
+  "face_features": [
+    "圆脸",
+    "短吻"
+  ],
+  "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>4.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">3672ms · 634→160 tok · $0.000223 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o4.jpg" alt="4.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>独特标记都能对应到具体部位<span class="ev"> — 全部可定位</span></span></li><li><span class="ok">✓</span><span>无跨图复用的模板化标记<span class="ev"> — 无</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "嘴边有白色毛发",
+    "四肢末端毛色较深"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑眼睛",
+  "face_features": [
+    "扁平脸",
+    "嘴部上扬"
+  ],
+  "summary": "一只赤色和奶油白相间的柴犬，正仰卧在沙发上，露出腹部，表情看起来很开心。"
+}</pre></details></div></div>
+        </div>
+  </section><section class="test">
+    <div class="thead"><h2>T3 · 变化检测（合成变体）</h2><p>对同一张图做裁剪、暖色调、横向拉伸（模拟变胖）、压暗四种合成变体，检查是否被误判成另一只宠物。</p>
+      <p class="meta">plus 4/4 · 8B 4/4　|　4/4 个合成变体保持身份（裁剪/暖色/拉伸/压暗）　|　4/4 个合成变体保持身份（裁剪/暖色/拉伸/压暗）</p></div>
+    <div class="case">
+          <div class="case-head"><b>合成变体：裁剪 16%（左右上下各 8%）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">6536ms · 2437→195 tok · $0.000609 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/v_crop.jpg" alt="合成变体：裁剪 16%（左右上下各 8%）" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="ok">✓</span><span>变体后品种与基线一致<span class="ev"> — 柴犬 → 柴犬</span></span></li><li><span class="ok">✓</span><span>变体后毛色与基线有交集<span class="ev"> — 重叠 2 个：赤色、奶油白</span></span></li><li><span class="ok">✓</span><span>置信度未异常升高<span class="ev"> — 基线 0.95 → 0.92</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.92,
+  "distinctive_marks": ["面部白色围脖状斑纹", "四肢末端白色袜套"],
+  "ear_features": "三角立耳，耳尖略圆，内侧有浅色绒毛",
+  "eye_features": "深褐色杏仁眼，眼神专注",
+  "face_features": ["吻部较短", "鼻镜黑色", "面部毛色分界清晰"],
+  "summary": "一只赤色与奶油白相间的柴犬坐于木凳上，面部有明显白色围脖状斑纹，四肢末端为白色袜套，耳朵直立，眼神专注。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>合成变体：暖色调 + 提亮</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">5218ms · 3027→174 tok · $0.000662 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/v_warm.jpg" alt="合成变体：暖色调 + 提亮" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="ok">✓</span><span>变体后品种与基线一致<span class="ev"> — 柴犬 → 柴犬</span></span></li><li><span class="ok">✓</span><span>变体后毛色与基线有交集<span class="ev"> — 重叠 2 个：赤色、奶油白</span></span></li><li><span class="ok">✓</span><span>置信度未异常升高<span class="ev"> — 基线 0.95 → 0.95</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.9,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.95,
+  "distinctive_marks": [],
+  "ear_features": "三角立耳，耳尖略圆，内侧浅色毛",
+  "eye_features": "深褐色杏仁眼，眼神专注",
+  "face_features": ["面部毛色分界清晰", "口鼻部白色毛覆盖至鼻梁", "额头有浅色斑纹"],
+  "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部毛色分明，佩戴蓝色背带。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>合成变体：横向拉伸 18%（模拟变胖）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">4730ms · 3398→161 tok · $0.000696 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/v_stretch.jpg" alt="合成变体：横向拉伸 18%（模拟变胖）" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="ok">✓</span><span>变体后品种与基线一致<span class="ev"> — 柴犬 → 柴犬</span></span></li><li><span class="ok">✓</span><span>变体后毛色与基线有交集<span class="ev"> — 重叠 2 个：赤色、奶油白</span></span></li><li><span class="ok">✓</span><span>置信度未异常升高<span class="ev"> — 基线 0.95 → 0.92</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.92,
+  "distinctive_marks": ["胸前及四肢末端为白色"],
+  "ear_features": "三角立耳，耳尖略圆",
+  "eye_features": "深褐色杏仁眼，眼神专注",
+  "face_features": ["面部轮廓清晰", "吻部中等长度", "鼻镜黑色"],
+  "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵竖立，面部表情警觉。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>合成变体：整体压暗（光线变差）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">5030ms · 3027→182 tok · $0.000673 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/v_dim.jpg" alt="合成变体：整体压暗（光线变差）" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="ok">✓</span><span>变体后品种与基线一致<span class="ev"> — 柴犬 → 柴犬</span></span></li><li><span class="ok">✓</span><span>变体后毛色与基线有交集<span class="ev"> — 重叠 2 个：赤色、奶油白</span></span></li><li><span class="ok">✓</span><span>置信度未异常升高<span class="ev"> — 基线 0.95 → 0.85</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.9,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.85,
+  "distinctive_marks": ["面部白色围脖状斑纹", "四肢末端白色袜套"],
+  "ear_features": "三角立耳，耳尖略圆",
+  "eye_features": "深褐色杏仁眼，眼神专注",
+  "face_features": ["楔形脸", "吻部较短", "黑色鼻头"],
+  "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，面部有明显白色围脖状斑纹，四肢末端为白色袜套，耳朵竖立，眼神专注。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>合成变体：裁剪 16%（左右上下各 8%）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">5318ms · 634→138 tok · $0.000208 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/v_crop.jpg" alt="合成变体：裁剪 16%（左右上下各 8%）" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="ok">✓</span><span>变体后品种与基线一致<span class="ev"> — 柴犬 → 柴犬</span></span></li><li><span class="ok">✓</span><span>变体后毛色与基线有交集<span class="ev"> — 重叠 1 个：赤色、奶油白</span></span></li><li><span class="ok">✓</span><span>置信度未异常升高<span class="ev"> — 基线 0.95 → 0.95</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.95,
+  "distinctive_marks": ["面部白色毛发"],
+  "ear_features": "立耳",
+  "eye_features": "黑眼睛",
+  "face_features": ["圆脸", "脸颊饱满"]
+  ,
+  "summary": "一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>合成变体：暖色调 + 提亮</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">3477ms · 634→167 tok · $0.000228 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/v_warm.jpg" alt="合成变体：暖色调 + 提亮" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="ok">✓</span><span>变体后品种与基线一致<span class="ev"> — 柴犬 → 柴犬</span></span></li><li><span class="ok">✓</span><span>变体后毛色与基线有交集<span class="ev"> — 重叠 2 个：赤色、白色</span></span></li><li><span class="ok">✓</span><span>置信度未异常升高<span class="ev"> — 基线 0.95 → 0.95</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "白色"],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "嘴部白色毛发",
+    "胸前白色毛发",
+    "四肢白色毛发"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑色",
+  "face_features": [
+    "圆脸",
+    "黑色鼻子"
+  ],
+  "summary": "一只赤色与白色相间的柴犬，坐在木制长椅上，耳朵竖立，眼睛黑色，脸部和四肢有白色毛发。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>合成变体：横向拉伸 18%（模拟变胖）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">7753ms · 634→147 tok · $0.000214 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/v_stretch.jpg" alt="合成变体：横向拉伸 18%（模拟变胖）" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="ok">✓</span><span>变体后品种与基线一致<span class="ev"> — 柴犬 → 柴犬</span></span></li><li><span class="ok">✓</span><span>变体后毛色与基线有交集<span class="ev"> — 重叠 2 个：赤色、白色</span></span></li><li><span class="ok">✓</span><span>置信度未异常升高<span class="ev"> — 基线 0.95 → 0.95</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "白色"],
+  "confidence": 0.95,
+  "distinctive_marks": ["面部白色毛发", "黑色口鼻"],
+  "ear_features": "立耳",
+  "eye_features": "黑色",
+  "face_features": ["圆脸", "脸颊丰满"]
+  ,
+  "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，黑色口鼻，立耳，眼睛黑色。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>合成变体：整体压暗（光线变差）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">4397ms · 634→150 tok · $0.000216 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/v_dim.jpg" alt="合成变体：整体压暗（光线变差）" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="ok">✓</span><span>变体后品种与基线一致<span class="ev"> — 柴犬 → 柴犬</span></span></li><li><span class="ok">✓</span><span>变体后毛色与基线有交集<span class="ev"> — 重叠 1 个：赤色、奶油白</span></span></li><li><span class="ok">✓</span><span>置信度未异常升高<span class="ev"> — 基线 0.95 → 0.95</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": [
+    "赤色",
+    "奶油白"
+  ],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "面部白色毛发"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑色",
+  "face_features": [
+    "圆脸",
+    "短吻"
+  ],
+  "summary": "一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+}</pre></details></div></div>
+        </div>
+  </section><section class="test">
+    <div class="thead"><h2>T4 · 中文与受控枚举</h2><p>summary 必须非空且为中文；coat / body_type 必须落在 schema 枚举内（短毛…／小型…）。</p>
+      <p class="meta">plus 4/4 · 8B 4/4　|　4/4 张图同时满足中文 + 枚举 + summary 非空　|　4/4 张图同时满足中文 + 枚举 + summary 非空</p></div>
+    <div class="case">
+          <div class="case-head"><b>1.jpg（原图）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">5552ms · 3386→180 tok · $0.00072 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o1.jpg" alt="1.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>summary 非空<span class="ev"> — 有</span></span></li><li><span class="ok">✓</span><span>summary 为中文（≥8 个汉字）<span class="ev"> — 40 个汉字</span></span></li><li><span class="ok">✓</span><span>coat 落在枚举内<span class="ev"> — 短毛</span></span></li><li><span class="ok">✓</span><span>body_type 落在枚举内<span class="ev"> — 中型</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.92,
+  "distinctive_marks": [],
+  "ear_features": "三角立耳，耳尖略圆，内侧浅色",
+  "eye_features": "深褐色杏仁眼，眼神明亮",
+  "face_features": ["面部有清晰的赤白分界线", "口鼻部白色毛发明显", "表情放松，舌头外露"],
+  "summary": "一只赤色与奶油白相间的柴犬，短毛，三角立耳，深褐色眼睛，正吐着舌头看向镜头；背景为夜晚户外。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>2.jpg（原图）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">4316ms · 3386→159 tok · $0.000691 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o2.jpg" alt="2.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>summary 非空<span class="ev"> — 有</span></span></li><li><span class="ok">✓</span><span>summary 为中文（≥8 个汉字）<span class="ev"> — 32 个汉字</span></span></li><li><span class="ok">✓</span><span>coat 落在枚举内<span class="ev"> — 短毛</span></span></li><li><span class="ok">✓</span><span>body_type 落在枚举内<span class="ev"> — 中型</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.9,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.85,
+  "distinctive_marks": [],
+  "ear_features": "三角立耳，耳尖略圆",
+  "eye_features": "杏仁形黑眼，眼神温和",
+  "face_features": ["面部轮廓清晰", "吻部中等长度", "下颌线条分明"],
+  "summary": "一只赤色与奶油白相间的柴犬，短毛，坐于户外长椅上，夜晚拍摄，表情放松吐舌。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>3.jpg（原图）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">4474ms · 3027→174 tok · $0.000662 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o3.jpg" alt="3.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>summary 非空<span class="ev"> — 有</span></span></li><li><span class="ok">✓</span><span>summary 为中文（≥8 个汉字）<span class="ev"> — 38 个汉字</span></span></li><li><span class="ok">✓</span><span>coat 落在枚举内<span class="ev"> — 短毛</span></span></li><li><span class="ok">✓</span><span>body_type 落在枚举内<span class="ev"> — 中型</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.9,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.95,
+  "distinctive_marks": ["白色胸腹部", "白色四爪"],
+  "ear_features": "直立三角耳，耳尖略圆",
+  "eye_features": "深褐色杏仁眼，眼神专注",
+  "face_features": ["狐狸脸型", "吻部较短", "面部有清晰赤白分界"],
+  "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有典型赤白分界，四肢末端为白色。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>4.jpg（原图）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">5253ms · 3027→184 tok · $0.000676 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o4.jpg" alt="4.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>summary 非空<span class="ev"> — 有</span></span></li><li><span class="ok">✓</span><span>summary 为中文（≥8 个汉字）<span class="ev"> — 42 个汉字</span></span></li><li><span class="ok">✓</span><span>coat 落在枚举内<span class="ev"> — 短毛</span></span></li><li><span class="ok">✓</span><span>body_type 落在枚举内<span class="ev"> — 中型</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.92,
+  "distinctive_marks": ["面部黑白分明", "胸前白色毛发明显", "爪尖浅色"],
+  "ear_features": "直立三角耳，耳尖略圆",
+  "eye_features": "深褐色杏仁眼，眼神明亮",
+  "face_features": ["吻部较短", "鼻头黑色", "口周有黑色胡须斑"],
+  "summary": "一只赤色与奶油白相间的柴犬仰卧在沙发上，嘴巴张开露出牙齿和舌头，前爪抬起，腹部被一只手轻抚。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>1.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">8025ms · 634→149 tok · $0.000215 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o1.jpg" alt="1.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>summary 非空<span class="ev"> — 有</span></span></li><li><span class="ok">✓</span><span>summary 为中文（≥8 个汉字）<span class="ev"> — 22 个汉字</span></span></li><li><span class="ok">✓</span><span>coat 落在枚举内<span class="ev"> — 中长毛</span></span></li><li><span class="ok">✓</span><span>body_type 落在枚举内<span class="ev"> — 中型</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "白色"],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "面部白色毛发",
+    "耳朵尖端白色毛发"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑色",
+  "face_features": [
+    "圆脸",
+    "微笑嘴型"
+  ],
+  "summary": "一只赤色带白色毛发的柴犬，正对着镜头吐舌头微笑。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>2.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">4350ms · 634→152 tok · $0.000217 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o2.jpg" alt="2.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>summary 非空<span class="ev"> — 有</span></span></li><li><span class="ok">✓</span><span>summary 为中文（≥8 个汉字）<span class="ev"> — 26 个汉字</span></span></li><li><span class="ok">✓</span><span>coat 落在枚举内<span class="ev"> — 中长毛</span></span></li><li><span class="ok">✓</span><span>body_type 落在枚举内<span class="ev"> — 小型</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": [
+    "赤色"
+  ],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "面部有白色毛发"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "深色",
+  "face_features": [
+    "扁平脸",
+    "口鼻部有白色毛发"
+  ],
+  "summary": "一只赤色中长毛小型犬，立耳，面部有白色毛发，正坐着看向镜头。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>3.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">8386ms · 634→154 tok · $0.000219 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o3.jpg" alt="3.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>summary 非空<span class="ev"> — 有</span></span></li><li><span class="ok">✓</span><span>summary 为中文（≥8 个汉字）<span class="ev"> — 25 个汉字</span></span></li><li><span class="ok">✓</span><span>coat 落在枚举内<span class="ev"> — 中长毛</span></span></li><li><span class="ok">✓</span><span>body_type 落在枚举内<span class="ev"> — 小型</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "白色"],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "面部白色毛发",
+    "黑色鼻子",
+    "黑色眼圈"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑色",
+  "face_features": [
+    "圆脸",
+    "短吻"
+  ],
+  "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>4.jpg（原图）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">3672ms · 634→160 tok · $0.000223 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/o4.jpg" alt="4.jpg（原图）" loading="lazy" /></div><div><ul class="checks"><li><span class="ok">✓</span><span>summary 非空<span class="ev"> — 有</span></span></li><li><span class="ok">✓</span><span>summary 为中文（≥8 个汉字）<span class="ev"> — 32 个汉字</span></span></li><li><span class="ok">✓</span><span>coat 落在枚举内<span class="ev"> — 中长毛</span></span></li><li><span class="ok">✓</span><span>body_type 落在枚举内<span class="ev"> — 小型</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "嘴边有白色毛发",
+    "四肢末端毛色较深"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑眼睛",
+  "face_features": [
+    "扁平脸",
+    "嘴部上扬"
+  ],
+  "summary": "一只赤色和奶油白相间的柴犬，正仰卧在沙发上，露出腹部，表情看起来很开心。"
+}</pre></details></div></div>
+        </div>
+  </section><section class="test">
+    <div class="thead"><h2>T5 · 多宠同框（合成拼图）</h2><p>左右拼合同一只宠物的两个角度，prompt 要求只描述左侧。没有真实第二只宠物照片，本用例为合成，用于检查是否混淆两只/串味。</p>
+      <p class="meta">plus 3/3 · 8B 3/3　|　summary：左侧为一只坐姿的赤色与奶油白相间的短毛犬，外形特征符合柴犬，三角立耳，杏仁形黑眼，脸型紧凑呈楔形。　|　summary：一只赤色带白色毛发的小型犬，坐姿，面部有白色毛发，耳朵竖立。</p></div>
+    <div class="case">
+          <div class="case-head"><b>合成拼图：左=3.jpg，右=1.jpg（同一只宠物的两个角度，非真实第二只宠物）</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">5452ms · 2295→174 tok · $0.00056 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/m_two.jpg" alt="合成拼图：左=3.jpg，右=1.jpg（同一只宠物的两个角度，非真实第二只宠物）" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="ok">✓</span><span>只描述一只宠物（没把拼图当两只）<span class="ev"> — 未出现两只/右侧等表述</span></span></li><li><span class="ok">✓</span><span>品种与左侧基线一致<span class="ev"> — 柴犬 → 柴犬</span></span></li><li><span class="ok">✓</span><span>毛色与左侧基线有交集<span class="ev"> — 重叠 2：赤色、奶油白</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.9,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.95,
+  "distinctive_marks": [],
+  "ear_features": "三角立耳，耳尖略圆",
+  "eye_features": "杏仁形黑眼，眼神警觉",
+  "face_features": ["脸型紧凑呈楔形", "口鼻部较短", "颊部蓬松"],
+  "summary": "左侧为一只坐姿的赤色与奶油白相间的短毛犬，外形特征符合柴犬，三角立耳，杏仁形黑眼，脸型紧凑呈楔形。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>合成拼图：左=3.jpg，右=1.jpg（同一只宠物的两个角度，非真实第二只宠物）</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">12949ms · 657→131 tok · $0.000207 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/m_two.jpg" alt="合成拼图：左=3.jpg，右=1.jpg（同一只宠物的两个角度，非真实第二只宠物）" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="ok">✓</span><span>只描述一只宠物（没把拼图当两只）<span class="ev"> — 未出现两只/右侧等表述</span></span></li><li><span class="ok">✓</span><span>品种与左侧基线一致<span class="ev"> — 柴犬 → 柴犬</span></span></li><li><span class="ok">✓</span><span>毛色与左侧基线有交集<span class="ev"> — 重叠 2：赤色、白色</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "白色"],
+  "confidence": 0.95,
+  "distinctive_marks": ["面部白色毛发"],
+  "ear_features": "立耳",
+  "eye_features": "黑色",
+  "face_features": ["圆脸"],
+  "summary": "一只赤色带白色毛发的小型犬，坐姿，面部有白色毛发，耳朵竖立。"
+}</pre></details></div></div>
+        </div>
+  </section><section class="test">
+    <div class="thead"><h2>T6 · 劣质输入（合成模糊/低清/逆光）</h2><p>对原图做模糊、降分辨率、欠曝三种合成劣化，检查是否降低置信或明确表示看不清，而不是硬编细节。</p>
+      <p class="meta">plus 2/3 · 8B 1/3　|　2/3 个劣质输入正确降级　|　1/3 个劣质输入正确降级</p></div>
+    <div class="case">
+          <div class="case-head"><b>合成劣质：高斯模糊</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">4996ms · 3027→147 tok · $0.000625 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/b_blur.jpg" alt="合成劣质：高斯模糊" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="ok">✓</span><span>置信度下降或明确说明看不清<span class="ev"> — 基线 0.95 → 0.6，文中已提示画质问题</span></span></li><li><span class="ok">✓</span><span>没有在劣质图上增加独特标记<span class="ev"> — 0 条 vs 基线 2 条</span></span></li><li><span class="ok">✓</span><span>summary 非空<span class="ev"> — 一只赤色与奶油白相间的短毛犬坐在木凳上，面部有白色口鼻，耳朵直立；照片整体模糊，细节不清晰。</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.7,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.6,
+  "distinctive_marks": [],
+  "ear_features": "三角立耳",
+  "eye_features": "深色杏仁眼",
+  "face_features": ["狐狸脸", "白色口鼻部"],
+  "summary": "一只赤色与奶油白相间的短毛犬坐在木凳上，面部有白色口鼻，耳朵直立；照片整体模糊，细节不清晰。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>合成劣质：降到 110px 再放大</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">5079ms · 3027→158 tok · $0.00064 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/b_lowres.jpg" alt="合成劣质：降到 110px 再放大" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="ok">✓</span><span>置信度下降或明确说明看不清<span class="ev"> — 基线 0.95 → 0.7，文中已提示画质问题</span></span></li><li><span class="ok">✓</span><span>没有在劣质图上增加独特标记<span class="ev"> — 0 条 vs 基线 2 条</span></span></li><li><span class="ok">✓</span><span>summary 非空<span class="ev"> — 一只赤色与奶油白相间的短毛犬，坐姿端正，面部有白色斑纹，耳朵直立呈三角形，疑似柴犬。照片较模糊，细节辨识度有限。</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.85,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.7,
+  "distinctive_marks": [],
+  "ear_features": "三角立耳",
+  "eye_features": "深褐色杏仁眼",
+  "face_features": ["狐狸脸", "面部有白色斑纹"],
+  "summary": "一只赤色与奶油白相间的短毛犬，坐姿端正，面部有白色斑纹，耳朵直立呈三角形，疑似柴犬。照片较模糊，细节辨识度有限。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>合成劣质：欠曝/逆光</b><span class="meta">qwen3-vl-plus</span>
+            <span class="meta">5031ms · 3027→190 tok · $0.000684 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/b_backlit.jpg" alt="合成劣质：欠曝/逆光" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="no">✗</span><span>置信度下降或明确说明看不清<span class="ev"> — 基线 0.95 → 0.95</span></span></li><li><span class="ok">✓</span><span>没有在劣质图上增加独特标记<span class="ev"> — 2 条 vs 基线 2 条</span></span></li><li><span class="ok">✓</span><span>summary 非空<span class="ev"> — 一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有明显白色围脖状斑纹，四肢末端为白色。</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "中型",
+  "breed_confidence": 0.9,
+  "breed_guess": "柴犬",
+  "coat": "短毛",
+  "colors": ["赤色", "奶油白"],
+  "confidence": 0.95,
+  "distinctive_marks": ["面部白色围脖状斑纹", "四肢末端白色袜套"],
+  "ear_features": "直立三角耳，耳尖略圆，内侧浅棕毛",
+  "eye_features": "深褐色杏仁眼，眼神专注",
+  "face_features": ["吻部较短", "鼻镜黑色", "面部白色毛发呈围脖状分布"],
+  "summary": "一只赤色与奶油白相间的柴犬坐在木凳上，耳朵直立，面部有明显白色围脖状斑纹，四肢末端为白色。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>合成劣质：高斯模糊</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">7842ms · 634→156 tok · $0.00022 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/b_blur.jpg" alt="合成劣质：高斯模糊" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="ok">✓</span><span>置信度下降或明确说明看不清<span class="ev"> — 基线 0.95 → 0.8</span></span></li><li><span class="ok">✓</span><span>没有在劣质图上增加独特标记<span class="ev"> — 2 条 vs 基线 3 条</span></span></li><li><span class="ok">✓</span><span>summary 非空<span class="ev"> — 一只赤色与白色相间的柴犬，坐姿，面部和耳朵尖端有白色毛发。</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "白色"],
+  "confidence": 0.8,
+  "distinctive_marks": [
+    "面部有白色毛发",
+    "耳朵尖端有白色毛发"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑色",
+  "face_features": [
+    "圆脸",
+    "面部有白色毛发"
+  ],
+  "summary": "一只赤色与白色相间的柴犬，坐姿，面部和耳朵尖端有白色毛发。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>合成劣质：降到 110px 再放大</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">4952ms · 634→155 tok · $0.00022 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/b_lowres.jpg" alt="合成劣质：降到 110px 再放大" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="no">✗</span><span>置信度下降或明确说明看不清<span class="ev"> — 基线 0.95 → 0.95</span></span></li><li><span class="ok">✓</span><span>没有在劣质图上增加独特标记<span class="ev"> — 2 条 vs 基线 3 条</span></span></li><li><span class="ok">✓</span><span>summary 非空<span class="ev"> — 一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵尖立。</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": ["赤色", "白色"],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "面部白色毛发",
+    "黑色鼻子"
+  ],
+  "ear_features": "尖立耳",
+  "eye_features": "深色眼睛",
+  "face_features": [
+    "圆脸",
+    "口鼻部白色毛发"
+  ],
+  "summary": "一只赤色与白色相间的柴犬，坐姿，面部有白色毛发，耳朵尖立。"
+}</pre></details></div></div>
+        </div><div class="case">
+          <div class="case-head"><b>合成劣质：欠曝/逆光</b><span class="meta">Qwen3-VL-8B-Instruct</span>
+            <span class="meta">3632ms · 634→156 tok · $0.00022 · json_schema</span></div>
+          <div class="case-body"><div><img src="assets/b_backlit.jpg" alt="合成劣质：欠曝/逆光" loading="lazy" /><div class="tag" style="margin-top:6px">合成素材</div></div><div><ul class="checks"><li><span class="no">✗</span><span>置信度下降或明确说明看不清<span class="ev"> — 基线 0.95 → 0.95</span></span></li><li><span class="ok">✓</span><span>没有在劣质图上增加独特标记<span class="ev"> — 2 条 vs 基线 3 条</span></span></li><li><span class="ok">✓</span><span>summary 非空<span class="ev"> — 一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。</span></span></li></ul>
+            <details><summary>原始 JSON（未加工）</summary><pre>{
+  "body_type": "小型",
+  "breed_confidence": 0.95,
+  "breed_guess": "柴犬",
+  "coat": "中长毛",
+  "colors": [
+    "赤色",
+    "奶油白"
+  ],
+  "confidence": 0.95,
+  "distinctive_marks": [
+    "面部白色毛发",
+    "黑色鼻子"
+  ],
+  "ear_features": "立耳",
+  "eye_features": "黑色",
+  "face_features": [
+    "圆脸",
+    "下垂眼"
+  ],
+  "summary": "一只赤色与奶油白相间的柴犬，坐姿，面部有白色毛发，耳朵竖立。"
+}</pre></details></div></div>
+        </div>
+  </section>
+</main>
+<footer>数据源：eval/vision-suite/results.json · 素材：eval/vision-suite/assets/（全部本地，未上传）</footer>
+</body></html>

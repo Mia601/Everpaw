@@ -1,0 +1,94 @@
+"use client";
+
+import { Loader2 } from "lucide-react";
+import { useState } from "react";
+
+import {
+  TRAINING_POLICY_POINTS,
+  TRAINING_POLICY_SUMMARY,
+} from "@/lib/training/policy";
+
+export function TrainingConsent({
+  petId,
+  initialGranted,
+}: {
+  petId: string;
+  initialGranted: boolean;
+}) {
+  const [granted, setGranted] = useState(initialGranted);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function update(next: boolean) {
+    setSaving(true);
+    setError(null);
+    try {
+      const response = await fetch(`/api/lives/${petId}/consent`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ granted: next }),
+      });
+      const data = await response.json().catch(() => null);
+      if (!response.ok || !data?.ok) {
+        throw new Error(data?.error ?? "保存失败，请稍后再试");
+      }
+      setGranted(Boolean(data.consent?.granted));
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "保存失败，请稍后再试");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  return (
+    <section className="rounded-2xl border border-line/80 bg-surface px-5 py-5">
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h2 className="text-xs uppercase tracking-[0.2em] text-muted">Training Data</h2>
+          <p className="mt-3 text-sm leading-6 text-ink-soft">
+            允许把这只宠物的记录，脱敏后用于改进 Everpaw 的理解能力。
+          </p>
+        </div>
+        <button
+          type="button"
+          onClick={() => update(!granted)}
+          disabled={saving}
+          aria-pressed={granted}
+          className={`relative inline-flex h-7 w-12 shrink-0 items-center rounded-full transition-colors disabled:opacity-60 ${
+            granted ? "bg-leaf" : "bg-line"
+          }`}
+        >
+          <span
+            className={`inline-block size-5 rounded-full bg-white shadow-sm transition-transform ${
+              granted ? "translate-x-6" : "translate-x-1"
+            }`}
+          />
+        </button>
+      </div>
+
+      <p className="mt-4 text-xs leading-6 text-muted">{TRAINING_POLICY_SUMMARY}</p>
+
+      <ul className="mt-3 space-y-2 text-xs leading-6 text-muted">
+        {TRAINING_POLICY_POINTS.map((point) => (
+          <li key={point} className="flex gap-2">
+            <span className="mt-2.5 size-1 shrink-0 rounded-full bg-accent/60" />
+            <span>{point}</span>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-4 flex items-center gap-2 text-xs">
+        {saving ? (
+          <span className="inline-flex items-center gap-1.5 text-muted">
+            <Loader2 className="size-3.5 animate-spin" /> 正在保存
+          </span>
+        ) : (
+          <span className={granted ? "text-leaf" : "text-muted"}>
+            {granted ? "已开启：之后的记录会进入训练候选集" : "未开启：不会采集任何训练样本"}
+          </span>
+        )}
+        {error ? <span className="text-red-600">{error}</span> : null}
+      </div>
+    </section>
+  );
+}
