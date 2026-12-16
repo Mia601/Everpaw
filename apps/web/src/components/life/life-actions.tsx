@@ -36,12 +36,12 @@ export function LifeActions({
         body: JSON.stringify({ visibility: next }),
       });
       const json = (await response.json()) as { ok: boolean; error?: string };
-      if (!response.ok || !json.ok) throw new Error(json.error || "可见性没有保存成功");
+      if (!response.ok || !json.ok) throw new Error(json.error || "Couldn't save the visibility setting");
 
       setCurrent(next);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "可见性没有保存成功");
+      setError(err instanceof Error ? err.message : "Couldn't save the visibility setting");
     } finally {
       setPending(null);
     }
@@ -55,12 +55,12 @@ export function LifeActions({
     try {
       const response = await apiFetch(`/api/lives/${petId}`, { method: "DELETE" });
       const json = (await response.json()) as { ok: boolean; error?: string };
-      if (!response.ok || !json.ok) throw new Error(json.error || "删除失败，请稍后再试");
+      if (!response.ok || !json.ok) throw new Error(json.error || "Couldn't delete this. Please try again.");
 
       router.replace("/my-lives");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "删除失败，请稍后再试");
+      setError(err instanceof Error ? err.message : "Couldn't delete this. Please try again.");
       setPending(null);
     }
   }
@@ -71,8 +71,8 @@ export function LifeActions({
 
       <p className="mt-3 text-xs leading-6 text-muted">
         {current === "public"
-          ? "任何人拿到链接都能浏览这份主页，健康类记录不会公开。"
-          : "目前只有你自己能看到这份档案。公开后，它的照片和视频也会一起公开。"}
+          ? "Anyone with the link can see this page. Health records stay private."
+          : "Only you can see this profile right now. When you make it public, its photos and videos become public too."}
       </p>
 
       <button
@@ -88,14 +88,15 @@ export function LifeActions({
         ) : (
           <Eye className="size-3.5" />
         )}
-        {current === "public" ? "设为私密" : "公开主页"}
+        {current === "public" ? "Make private" : "Make public"}
       </button>
 
       <div className="mt-5 border-t border-line/70 pt-4">
         {confirming ? (
           <div>
             <p className="text-xs leading-6 text-ink-soft">
-              删除后，「{name ?? "这个数字生命"}」的身份、当前状态、照片和视频都会一起移除，无法恢复。
+              Deleting removes {name ?? "this life"}&apos;s identity, current state, photos and
+              videos. This cannot be undone.
             </p>
             <div className="mt-3 flex flex-wrap items-center gap-3">
               <button
@@ -109,7 +110,7 @@ export function LifeActions({
                 ) : (
                   <Trash2 className="size-3.5" />
                 )}
-                确认删除
+                Delete permanently
               </button>
               <button
                 type="button"
@@ -117,7 +118,7 @@ export function LifeActions({
                 disabled={pending !== null}
                 className="text-xs text-muted underline decoration-line underline-offset-4 transition hover:text-ink disabled:opacity-50"
               >
-                再想想
+                Keep it
               </button>
             </div>
           </div>
@@ -131,7 +132,7 @@ export function LifeActions({
             className="inline-flex items-center gap-2 text-xs text-muted transition hover:text-ink"
           >
             <Trash2 className="size-3.5" />
-            删除这个数字生命
+            Delete this life
           </button>
         )}
       </div>

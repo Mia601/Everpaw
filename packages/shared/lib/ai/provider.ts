@@ -3,7 +3,7 @@ import "server-only";
 import { inferProvider, type AIProvider } from "./models";
 
 export class AIUnavailableError extends Error {
-  constructor(message = "AI 服务未配置") {
+  constructor(message = "AI service is not configured") {
     super(message);
     this.name = "AIUnavailableError";
   }
@@ -92,7 +92,7 @@ export async function chatCompletion(params: {
   const config = getAIConfig();
   if (!config) {
     throw new AIUnavailableError(
-      "AI 服务尚未配置：请在 .env.local 中设置 AI_API_KEY（OpenAI 兼容接口）。",
+      "The AI service isn't configured. Set AI_API_KEY in .env.local (OpenAI-compatible endpoint).",
     );
   }
 
@@ -119,7 +119,7 @@ export async function chatCompletion(params: {
     const text = await response.text();
     if (!response.ok) {
       const err = new AIRequestError(
-        `模型服务返回 ${response.status}：${text.slice(0, 300)}`,
+        `The model provider returned ${response.status}: ${text.slice(0, 300)}`,
         response.status === 429 ? 429 : 502,
       );
       (err as AIRequestError & { body?: string }).body = text;
@@ -130,13 +130,13 @@ export async function chatCompletion(params: {
     try {
       parsed = JSON.parse(text);
     } catch {
-      throw new AIRequestError("模型服务返回了非 JSON 响应");
+      throw new AIRequestError("The model provider returned a non-JSON response");
     }
 
     const choice = (parsed as { choices?: Array<{ message?: { content?: unknown } }> }).choices?.[0];
     const content = choice?.message?.content;
     if (typeof content !== "string" || !content.trim()) {
-      throw new AIRequestError("模型没有返回内容，请稍后重试");
+      throw new AIRequestError("The model returned no content. Please try again.", 504);
     }
 
     return { content, usage: readUsage(parsed), raw: parsed };
@@ -144,9 +144,9 @@ export async function chatCompletion(params: {
     if (error instanceof AIRequestError) throw error;
     if (error instanceof AIUnavailableError) throw error;
     if (error instanceof Error && error.name === "AbortError") {
-      throw new AIRequestError("模型响应超时，请稍后重试", 504);
+      throw new AIRequestError("The model response timed out. Please try again.", 504);
     }
-    throw new AIRequestError(error instanceof Error ? error.message : "模型调用失败");
+    throw new AIRequestError(error instanceof Error ? error.message : "The model call failed");
   } finally {
     clearTimeout(timer);
   }

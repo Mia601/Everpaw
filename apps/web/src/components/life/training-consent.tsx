@@ -31,11 +31,11 @@ export function TrainingConsent({
       });
       const data = await response.json().catch(() => null);
       if (!response.ok || !data?.ok) {
-        throw new Error(data?.error ?? "保存失败，请稍后再试");
+        throw new Error(data?.error ?? "Couldn't save. Please try again.");
       }
       setGranted(Boolean(data.consent?.granted));
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "保存失败，请稍后再试");
+      setError(caught instanceof Error ? caught.message : "Couldn't save. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -47,7 +47,8 @@ export function TrainingConsent({
         <div>
           <h2 className="text-xs uppercase tracking-[0.2em] text-muted">Training Data</h2>
           <p className="mt-3 text-sm leading-6 text-ink-soft">
-            允许把这只宠物的记录，脱敏后用于改进 Everpaw 的理解能力。
+            Allow Everpaw to use this pet&apos;s records, de-identified, to improve how well it
+            understands.
           </p>
         </div>
         <button
@@ -81,11 +82,11 @@ export function TrainingConsent({
       <div className="mt-4 flex items-center gap-2 text-xs">
         {saving ? (
           <span className="inline-flex items-center gap-1.5 text-muted">
-            <Loader2 className="size-3.5 animate-spin" /> 正在保存
+            <Loader2 className="size-3.5 animate-spin" /> Saving
           </span>
         ) : (
           <span className={granted ? "text-leaf" : "text-muted"}>
-            {granted ? "已开启：之后的记录会进入训练候选集" : "未开启：不会采集任何训练样本"}
+            {granted ? "On: future records can join the training candidate set" : "Off: no training samples are collected"}
           </span>
         )}
         {error ? <span className="text-red-600">{error}</span> : null}

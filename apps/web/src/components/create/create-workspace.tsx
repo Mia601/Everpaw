@@ -24,10 +24,10 @@ import { GENDER_LABEL, SPECIES_LABEL } from "@everpaw/shared/lib/utils";
 import { apiFetch } from "@/lib/api-client";
 
 const WELCOME =
-  "欢迎创建你的数字生命。先跟我介绍一下它吧，可以告诉我它的名字、年龄、品种、性格，或者任何想分享的事情。不需要按照固定格式。";
+  "Welcome. Let's start their story — tell me their name, age, breed, personality, or anything you feel like sharing. No fixed format.";
 
 const EXAMPLE =
-  "我家有一只 5 岁的柴犬，叫胖胖，男孩子，体重 23kg，特别胖，很喜欢吃东西，平时比较粘人。";
+  "This is Mochi, my 5-year-old Shiba Inu. He's a boy, about 23 kg, a little chubby, loves food, and follows me everywhere.";
 
 type AnalyzeResponse = {
   ok: boolean;
@@ -99,11 +99,11 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
       });
       const json = (await response.json()) as { ok: boolean; petId?: string; error?: string };
       if (!response.ok || !json.ok || !json.petId) {
-        throw new Error(json.error || "暂时无法开始创建");
+        throw new Error(json.error || "Couldn't start creating right now");
       }
       setPetId(json.petId);
     } catch (err) {
-      setBootError(err instanceof Error ? err.message : "暂时无法开始创建");
+      setBootError(err instanceof Error ? err.message : "Couldn't start creating right now");
     }
   }, []);
 
@@ -159,7 +159,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
       });
       const json = (await response.json()) as AnalyzeResponse;
       if (!response.ok || !json.ok || !json.draft) {
-        throw new Error(json.error || "AI 暂时没有理解这段内容");
+        throw new Error(json.error || "The AI couldn't understand this yet");
       }
 
       setDraft(json.draft);
@@ -171,12 +171,12 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
         {
           id: crypto.randomUUID(),
           role: "assistant",
-          text: json.reply ?? "我记下了。",
+          text: json.reply ?? "I've noted that.",
         },
       ]);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "AI 暂时没有理解这段内容";
-      setError(`${message}。你写的内容已经保留，可以重试。`);
+      const message = err instanceof Error ? err.message : "The AI couldn't understand this yet";
+      setError(`${message}. Your text is saved, so you can try again.`);
       setFailedText(text.trim());
       if (options.appendUser) setComposer(text.trim());
     } finally {
@@ -195,11 +195,11 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
     for (const file of files) {
       const rule = ACCEPTED_MEDIA[file.type];
       if (!rule) {
-        setError("目前支持 JPG、PNG、WebP 照片，以及 MP4、MOV、WebM 视频。");
+        setError("Supported formats: JPG, PNG, WebP photos and MP4, MOV, WebM videos.");
         continue;
       }
       if (file.size > rule.maxSize) {
-        setError(rule.kind === "video" ? "视频请控制在 50MB 以内。" : "照片请控制在 8MB 以内。");
+        setError(rule.kind === "video" ? "Videos must be under 50MB." : "Photos must be under 8MB.");
         continue;
       }
 
@@ -215,7 +215,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
         });
         const json = (await response.json()) as MediaResponse;
         if (!response.ok || !json.ok || !json.media) {
-          throw new Error(json.error || "照片上传失败");
+          throw new Error(json.error || "Photo upload failed");
         }
 
         setPhotos((current) => [
@@ -254,7 +254,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
 
           const breedHint =
             analysis.breed_guess && analysis.breed_guess !== draft.identity.breed
-              ? `从外貌看，它可能是${analysis.breed_guess}${analysis.breed_confidence ? `（把握 ${Math.round(analysis.breed_confidence * 100)}%）` : ""}，这一点你可以随时改。`
+              ? `From the photos, they might be ${analysis.breed_guess}${analysis.breed_confidence ? ` (${Math.round(analysis.breed_confidence * 100)}% sure)` : ""} — you can change that anytime.`
               : "";
           setMessages((current) => [
             ...current,
@@ -269,7 +269,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
           setError(json.warning);
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "照片上传失败");
+        setError(err instanceof Error ? err.message : "Photo upload failed");
       }
     }
 
@@ -297,12 +297,12 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
       });
       const json = (await response.json()) as { ok: boolean; id?: string; error?: string };
       if (!response.ok || !json.ok || !json.id) {
-        throw new Error(json.error || "创建失败，请稍后再试");
+        throw new Error(json.error || "Couldn't create this life. Please try again.");
       }
       router.push(`/life/${json.id}`);
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "创建失败，请稍后再试");
+      setError(err instanceof Error ? err.message : "Couldn't create this life. Please try again.");
       setCreating(false);
     }
   }
@@ -324,15 +324,15 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
     (photos.length > 0 || skippedPhotos);
 
   const missing: string[] = [];
-  if (!name) missing.push("名字");
-  if (!draft.identity.species) missing.push("它是狗狗还是猫咪");
-  if (photos.length === 0 && !skippedPhotos) missing.push("一张照片（或选择先不传）");
+  if (!name) missing.push("a name");
+  if (!draft.identity.species) missing.push("whether they're a dog, a cat or other");
+  if (photos.length === 0 && !skippedPhotos) missing.push("a photo (or choose to skip)");
 
   if (bootError) {
     return (
       <div className="mx-auto max-w-2xl px-5 py-20 sm:px-8">
         <p className="text-[11px] uppercase tracking-[0.28em] text-accent">Something is quiet</p>
-        <h1 className="mt-3 font-display text-3xl text-ink">暂时没能为它打开一扇门</h1>
+        <h1 className="mt-3 font-display text-3xl text-ink">We couldn&apos;t open a door for them</h1>
         <p className="mt-4 text-sm leading-7 text-ink-soft">{bootError}</p>
         <button
           type="button"
@@ -342,7 +342,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
           }}
           className="mt-7 inline-flex items-center gap-2 rounded-full bg-accent px-5 py-3 text-sm text-white transition hover:bg-accent-deep"
         >
-          <RotateCcw className="size-4" /> 再试一次
+          <RotateCcw className="size-4" /> Try again
         </button>
       </div>
     );
@@ -352,16 +352,18 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
     <div className="mx-auto max-w-3xl px-5 pb-40 pt-10 sm:px-8 sm:pt-14">
       <p className="text-[11px] uppercase tracking-[0.28em] text-accent">New Life</p>
       <h1 className="mt-3 font-display text-3xl leading-snug text-ink sm:text-4xl">
-        让它从一句话里诞生
+        Let them begin with one sentence
       </h1>
       <p className="mt-3 text-sm leading-7 text-muted">
-        不用填表。像跟朋友介绍它一样，说出你记得的一切，AI 会理解，由你确认。
+        No forms. Introduce them the way you would to a friend, say everything you remember, and Everpaw will understand — you decide what gets saved.
       </p>
 
       {!aiReady ? (
         <div className="mt-6 rounded-2xl border border-accent/25 bg-accent-soft/50 px-4 py-3 text-xs leading-6 text-accent-deep">
-          AI 模型还没有配置。可以在 <code className="font-mono">.env.local</code> 里填写{" "}
-          <code className="font-mono">AI_API_KEY</code> 后重启；你写下的内容不会丢。
+          The AI model isn&apos;t configured yet. Add{" "}
+          <code className="font-mono">AI_API_KEY</code> to{" "}
+          <code className="font-mono">.env.local</code> and restart; nothing you write will be
+          lost.
         </div>
       ) : null}
 
@@ -378,7 +380,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
               <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" />
               <div>
                 {message.tone === "insight" ? (
-                  <p className="text-[11px] uppercase tracking-[0.2em] text-muted">它看起来</p>
+                  <p className="text-[11px] uppercase tracking-[0.2em] text-muted">What I see</p>
                 ) : null}
                 <p className="mt-1 font-display text-[19px] leading-8 text-ink">{message.text}</p>
               </div>
@@ -389,7 +391,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
         {pending ? (
           <div className="flex items-center gap-2.5 text-sm text-muted">
             <Loader2 className="size-4 animate-spin" />
-            正在理解你说的话…
+            Understanding what you said…
           </div>
         ) : null}
 
@@ -402,7 +404,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
                 onClick={() => void runAnalyze(failedText, { appendUser: false })}
                 className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium underline decoration-accent/40 underline-offset-4"
               >
-                <RotateCcw className="size-3.5" /> 重新理解
+                <RotateCcw className="size-3.5" /> Try again
               </button>
             ) : null}
           </div>
@@ -410,7 +412,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
 
         {suggestions.length > 0 ? (
           <div className="rounded-2xl border border-line/70 bg-surface/70 px-4 py-3.5">
-            <p className="text-xs text-muted">还可以告诉我…</p>
+            <p className="text-xs text-muted">You can also tell me…</p>
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
               {suggestions.map((suggestion) => (
                 <button
@@ -428,7 +430,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
                 onClick={() => setSuggestions([])}
                 className="rounded-full px-3 py-1.5 text-xs text-muted transition hover:text-ink"
               >
-                以后再说
+                Not now
               </button>
             </div>
           </div>
@@ -436,7 +438,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
 
         {safetyFlags.length > 0 ? (
           <p className="rounded-2xl bg-leaf-soft px-4 py-3 text-xs leading-6 text-leaf">
-            {safetyFlags.join("；")} 如果情况持续或加重，请及时咨询兽医。Everpaw 只做记录，不做诊断。
+            {safetyFlags.join("; ")} If this continues or gets worse, please talk to a vet. Everpaw records; it never diagnoses.
           </p>
         ) : null}
 
@@ -451,7 +453,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
 
         {photos.length > 0 ? (
           <div>
-            <p className="text-xs text-muted">它的照片和视频 · 点一个设为封面</p>
+            <p className="text-xs text-muted">Their photos and videos · tap one to set the cover</p>
             <div className="mt-2.5 flex flex-wrap gap-3">
               {photos.map((photo) => (
                 <button
@@ -472,11 +474,11 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
                     />
                   ) : (
                     // eslint-disable-next-line @next/next/no-img-element
-                    <img src={photo.previewUrl} alt="宠物照片" className="size-full object-cover" />
+                    <img src={photo.previewUrl} alt="Pet photo" className="size-full object-cover" />
                   )}
                   {coverId === photo.id ? (
                     <span className="absolute bottom-1 right-1 rounded-full bg-accent px-1.5 py-0.5 text-[10px] text-white">
-                      封面
+                      Cover
                     </span>
                   ) : null}
                 </button>
@@ -491,11 +493,11 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
               <Sparkles className="size-3.5" /> Ready
             </div>
             <p className="mt-2.5 font-display text-2xl text-ink">
-              这些就是它的开始了。
+              This is where their story begins.
             </p>
             <p className="mt-1.5 text-sm leading-6 text-muted">
-              创建之后，仍然可以继续补充和修正。现在只差：
-              {missing.length > 0 ? missing.join("、") : "你的确认"}
+              You can keep adding and correcting after creation. Still needed:
+              {missing.length > 0 ? missing.join(", ") : "your confirmation"}
             </p>
 
             <div className="mt-5 flex flex-wrap items-center gap-3">
@@ -506,7 +508,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
                 className="inline-flex items-center gap-2 rounded-full bg-accent px-6 py-3 text-sm font-medium text-white transition hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-45"
               >
                 {creating ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-                {creating ? "正在让它诞生…" : `创建${name ? `「${name}」` : ""}的数字生命`}
+                {creating ? "Bringing them to life…" : `Create ${name ? `${name}'s` : "their"} life`}
               </button>
 
               {photos.length === 0 && !skippedPhotos ? (
@@ -515,12 +517,12 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
                   onClick={() => setSkippedPhotos(true)}
                   className="text-xs text-muted underline decoration-line underline-offset-4 transition hover:text-ink"
                 >
-                  先不传照片
+                  Skip photos for now
                 </button>
               ) : null}
 
               {skippedPhotos ? (
-                <span className="text-xs text-muted">已选择暂不上传照片，主页会先用占位图。</span>
+                <span className="text-xs text-muted">No photos for now — the page will use a placeholder.</span>
               ) : null}
             </div>
           </div>
@@ -537,7 +539,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
               onClick={() => setComposer(EXAMPLE)}
               className="mb-2.5 block max-w-full truncate rounded-full border border-line/70 bg-surface px-3.5 py-1.5 text-left text-xs text-muted transition hover:border-accent/40 hover:text-ink"
             >
-              试试这样描述：{EXAMPLE}
+              Try something like: {EXAMPLE}
             </button>
           ) : null}
 
@@ -558,7 +560,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
                 }
               }}
               rows={2}
-              placeholder={petId ? "说说它吧，任何细节都可以…" : "正在为它准备空间…"}
+              placeholder={petId ? "Tell me about them — any detail counts…" : "Making space for them…"}
               disabled={!petId || pending}
               className="max-h-40 w-full resize-none bg-transparent px-2 py-1 text-[15px] leading-7 text-ink outline-none placeholder:text-muted/60 disabled:opacity-60"
             />
@@ -586,10 +588,10 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
                   ) : (
                     <ImagePlus className="size-4" />
                   )}
-                  {uploading ? "上传中" : "照片 / 视频"}
+                  {uploading ? "Uploading" : "Photos / videos"}
                 </button>
                 <span className="text-[11px] text-muted/70">
-                  照片 ≤8MB · 视频 ≤50MB
+                  Photos ≤8MB · Videos ≤50MB
                 </span>
               </div>
 
@@ -599,13 +601,13 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
                 className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {pending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-                发送
+                Send
               </button>
             </div>
           </form>
 
           <p className="mt-2 text-center text-[11px] text-muted/80">
-            Everpaw 只记录你的描述，健康相关内容不构成诊断或用药建议。
+            Everpaw records what you describe. Health-related content is not a diagnosis or medical advice.
           </p>
         </div>
       </div>
@@ -632,21 +634,21 @@ function UnderstandingPanel({
   return (
     <section className="rounded-[24px] border border-line/70 bg-surface/60 px-5 py-5">
       <div className="flex items-center justify-between">
-        <p className="text-[11px] uppercase tracking-[0.2em] text-muted">我理解到的</p>
+        <p className="text-[11px] uppercase tracking-[0.2em] text-muted">What I understood</p>
         <button
           type="button"
           onClick={onToggle}
           className="inline-flex items-center gap-1.5 text-xs text-muted transition hover:text-ink"
         >
           {editing ? <Check className="size-3.5" /> : <Pencil className="size-3.5" />}
-          {editing ? "完成" : "修改"}
+          {editing ? "Done" : "Edit"}
         </button>
       </div>
 
       {editing ? (
         <div className="mt-4 grid gap-3 sm:grid-cols-2">
           <label className="block">
-            <span className="text-[11px] text-muted">名字</span>
+            <span className="text-[11px] text-muted">Name</span>
             <input
               value={identity.name ?? ""}
               onChange={(event) =>
@@ -656,11 +658,11 @@ function UnderstandingPanel({
                 })
               }
               className={`mt-1 ${inputClass}`}
-              placeholder="它的名字"
+              placeholder="Their name"
             />
           </label>
           <label className="block">
-            <span className="text-[11px] text-muted">它是</span>
+            <span className="text-[11px] text-muted">They are</span>
             <select
               value={identity.species ?? ""}
               onChange={(event) =>
@@ -674,14 +676,14 @@ function UnderstandingPanel({
               }
               className={`mt-1 ${inputClass}`}
             >
-              <option value="">还不知道</option>
-              <option value="dog">狗狗</option>
-              <option value="cat">猫咪</option>
-              <option value="other">其他小生命</option>
+              <option value="">Not sure yet</option>
+              <option value="dog">Dog</option>
+              <option value="cat">Cat</option>
+              <option value="other">Other</option>
             </select>
           </label>
           <label className="block">
-            <span className="text-[11px] text-muted">品种</span>
+            <span className="text-[11px] text-muted">Breed</span>
             <input
               value={identity.breed ?? ""}
               onChange={(event) =>
@@ -691,11 +693,11 @@ function UnderstandingPanel({
                 })
               }
               className={`mt-1 ${inputClass}`}
-              placeholder="例如柴犬"
+              placeholder="e.g. Shiba Inu"
             />
           </label>
           <label className="block">
-            <span className="text-[11px] text-muted">性别</span>
+            <span className="text-[11px] text-muted">Gender</span>
             <select
               value={identity.gender ?? "unknown"}
               onChange={(event) =>
@@ -709,13 +711,13 @@ function UnderstandingPanel({
               }
               className={`mt-1 ${inputClass}`}
             >
-              <option value="unknown">还不知道</option>
-              <option value="male">男孩子</option>
-              <option value="female">女孩子</option>
+              <option value="unknown">Not sure</option>
+              <option value="male">Male</option>
+              <option value="female">Female</option>
             </select>
           </label>
           <label className="block">
-            <span className="text-[11px] text-muted">年龄（岁）</span>
+            <span className="text-[11px] text-muted">Age (years)</span>
             <input
               type="number"
               min={0}
@@ -732,11 +734,11 @@ function UnderstandingPanel({
                 })
               }
               className={`mt-1 ${inputClass}`}
-              placeholder="例如 5"
+              placeholder="e.g. 5"
             />
           </label>
           <label className="block">
-            <span className="text-[11px] text-muted">体重</span>
+            <span className="text-[11px] text-muted">Weight</span>
             <div className="mt-1 flex gap-2">
               <input
                 type="number"
@@ -757,7 +759,7 @@ function UnderstandingPanel({
                   })
                 }
                 className={inputClass}
-                placeholder="例如 23"
+                placeholder="e.g. 23"
               />
               <select
                 value={weight?.unit ?? "kg"}
@@ -776,7 +778,6 @@ function UnderstandingPanel({
                 className={`w-24 ${inputClass}`}
               >
                 <option value="kg">kg</option>
-                <option value="斤">斤</option>
                 <option value="lb">lb</option>
                 <option value="g">g</option>
               </select>
@@ -785,9 +786,9 @@ function UnderstandingPanel({
         </div>
       ) : (
         <dl className="mt-4 grid gap-x-6 gap-y-3 sm:grid-cols-2">
-          <Row label="名字" value={identity.name} />
+          <Row label="Name" value={identity.name} />
           <Row
-            label="它是"
+            label="They are"
             value={
               identity.species
                 ? [SPECIES_LABEL[identity.species], identity.breed].filter(Boolean).join(" · ")
@@ -795,31 +796,31 @@ function UnderstandingPanel({
             }
           />
           <Row
-            label="年龄"
+            label="Age"
             value={
               identity.estimated_age_years != null
-                ? `约 ${identity.estimated_age_years} 岁${identity.age_note ? `（${identity.age_note}）` : "（主人报告）"}`
+                ? `About ${identity.estimated_age_years} years${identity.age_note ? ` (${identity.age_note})` : " (owner-reported)"}`
                 : null
             }
           />
           <Row
-            label="体重"
+            label="Weight"
             value={weight ? `${weight.value} ${weight.unit}` : null}
           />
           <Row
-            label="性别"
+            label="Gender"
             value={identity.gender && identity.gender !== "unknown" ? GENDER_LABEL[identity.gender] : null}
           />
-          <Row label="性格" value={personality.map((item) => item.trait).join(" · ")} />
+          <Row label="Personality" value={personality.map((item) => item.trait).join(" · ")} />
           {appearance?.summary ? (
             <div className="sm:col-span-2">
-              <dt className="text-[11px] text-muted">外貌</dt>
+              <dt className="text-[11px] text-muted">Appearance</dt>
               <dd className="mt-0.5 text-sm leading-6 text-ink-soft">{appearance.summary}</dd>
             </div>
           ) : null}
           {preferences.length > 0 ? (
             <div className="sm:col-span-2">
-              <dt className="text-[11px] text-muted">喜欢</dt>
+              <dt className="text-[11px] text-muted">Likes</dt>
               <dd className="mt-0.5 text-sm leading-6 text-ink-soft">
                 {preferences.map((item) => item.description).join(" · ")}
               </dd>
@@ -829,7 +830,7 @@ function UnderstandingPanel({
       )}
 
       {editing ? (
-        <p className="mt-3 text-[11px] text-muted">修改只会更新这份待确认的档案，不会动到其他记录。</p>
+        <p className="mt-3 text-[11px] text-muted">Editing only changes this draft. Other records stay untouched.</p>
       ) : null}
     </section>
   );
@@ -840,7 +841,7 @@ function Row({ label, value }: { label: string; value: string | null | undefined
     <div>
       <dt className="text-[11px] text-muted">{label}</dt>
       <dd className={`mt-0.5 text-sm ${value ? "text-ink-soft" : "text-muted/60"}`}>
-        {value || "还没有提到"}
+        {value || "Not mentioned yet"}
       </dd>
     </div>
   );

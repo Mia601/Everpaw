@@ -12,7 +12,7 @@ export function createSupabaseServiceClient() {
   const config = getServiceSupabaseConfig();
   if (!config) {
     throw new Error(
-      "Supabase 服务端未配置：请设置 NEXT_PUBLIC_SUPABASE_URL 与 SUPABASE_SERVICE_ROLE_KEY。",
+      "Supabase server credentials are missing. Set NEXT_PUBLIC_SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY.",
     );
   }
 

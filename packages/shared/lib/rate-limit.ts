@@ -26,7 +26,7 @@ export function rateLimit(key: string, limit: number, windowMs: number) {
 
 export function rateLimitResponse(retryAfterMs: number) {
   return Response.json(
-    { ok: false, error: "操作有点频繁，请稍等片刻再试。" },
+    { ok: false, error: "That's a little too fast. Please try again in a moment." },
     {
       status: 429,
       headers: { "Retry-After": String(Math.ceil(retryAfterMs / 1000)) },

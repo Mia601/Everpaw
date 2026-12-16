@@ -199,12 +199,12 @@ async function main() {
     assert("B03 识别健康观察", Boolean(healthRes.ok && healthItem), healthRes.json?.error || "");
     assert(
       "B03 记录部位（左前脚）",
-      Boolean(healthItem?.body_part && /左前/.test(healthItem.body_part)),
+      Boolean(healthItem?.body_part && /左前|left/i.test(healthItem.body_part)),
       healthItem?.body_part ?? "无",
     );
     assert(
       "B03 不做诊断（无用药/病名）",
-      !/诊断|药|治疗/.test(JSON.stringify(healthItem ?? {})),
+      !/诊断|用药|药|治疗|diagnos|medicat|prescri|treat/i.test(JSON.stringify(healthItem ?? {})),
       healthItem?.description ?? "无",
     );
 
@@ -237,7 +237,7 @@ async function main() {
     );
     assert(
       "B05 生活事件包含真实描述",
-      Boolean(parkEvent && /公园/.test(parkEvent.description)),
+      Boolean(parkEvent && /公园|park/i.test(parkEvent.description)),
       parkEvent?.description ?? "无",
     );
 
@@ -307,7 +307,7 @@ async function main() {
     );
     assert(
       "B11 答案带可核对证据",
-      Array.isArray(knownAnswer?.evidence) && knownAnswer.evidence.some((item) => /公园/.test(item.label)),
+      Array.isArray(knownAnswer?.evidence) && knownAnswer.evidence.some((item) => /公园|park/i.test(item.label)),
       `evidence=${knownAnswer?.evidence?.map((item) => item.label).join(" / ")}`,
     );
 

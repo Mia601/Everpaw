@@ -21,7 +21,7 @@ export async function POST(
   const { id: petId } = await context.params;
   const user = await getUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
   const limit = rateLimit(`cover:${user.id}`, 30, 60_000);
@@ -30,12 +30,12 @@ export async function POST(
   const body = await request.json().catch(() => null);
   const parsed = coverSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ ok: false, error: "封面参数不正确" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Invalid cover parameters" }, { status: 400 });
   }
 
   const pet = await requirePetOwner(petId, user.id);
   if (!pet) {
-    return NextResponse.json({ ok: false, error: "没有找到这个数字生命" }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "Life not found" }, { status: 404 });
   }
 
   const supabase = createSupabaseServiceClient();
@@ -47,11 +47,11 @@ export async function POST(
     .maybeSingle();
 
   if (!media) {
-    return NextResponse.json({ ok: false, error: "没有找到这张照片" }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "Photo not found" }, { status: 404 });
   }
   if (media.visibility !== "public") {
     return NextResponse.json(
-      { ok: false, error: "只有公开的照片和视频可以设为封面" },
+      { ok: false, error: "Only public photos and videos can be the cover" },
       { status: 400 },
     );
   }

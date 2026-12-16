@@ -63,7 +63,7 @@ export async function PATCH(
   const { id: petId } = await context.params;
   const user = await getUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
   const limit = rateLimit(`media-visibility:${user.id}`, 60, 60_000);
@@ -72,12 +72,12 @@ export async function PATCH(
   const body = await request.json().catch(() => null);
   const parsed = mediaVisibilitySchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ ok: false, error: "媒体参数不正确" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Invalid media parameters" }, { status: 400 });
   }
 
   const pet = await requirePetOwner(petId, user.id);
   if (!pet) {
-    return NextResponse.json({ ok: false, error: "没有找到这个数字生命" }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "Life not found" }, { status: 404 });
   }
 
   const supabase = createSupabaseServiceClient();
@@ -93,7 +93,7 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: friendlyDbError(error.message) }, { status: 500 });
   }
   if (!data) {
-    return NextResponse.json({ ok: false, error: "没有找到这张照片" }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "Photo not found" }, { status: 404 });
   }
 
   // 封面被收回时同步清空，避免公开页指向一张访客看不到的图片
@@ -111,7 +111,7 @@ export async function POST(
   const { id: petId } = await context.params;
   const user = await getUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
   const limit = rateLimit(`media:${user.id}`, 20, 60_000);
@@ -119,16 +119,16 @@ export async function POST(
 
   const pet = await requirePetOwner(petId, user.id);
   if (!pet) {
-    return NextResponse.json({ ok: false, error: "没有找到这个数字生命" }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "Life not found" }, { status: 404 });
   }
 
   const form = await request.formData().catch(() => null);
   const file = form?.get("file");
   if (!(file instanceof File)) {
-    return NextResponse.json({ ok: false, error: "没有收到照片" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "No photo received" }, { status: 400 });
   }
   if (file.size > VIDEO_MAX_SIZE) {
-    return NextResponse.json({ ok: false, error: "文件请控制在 50MB 以内" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Files must be under 50MB" }, { status: 400 });
   }
 
   const buffer = Buffer.from(await file.arrayBuffer());
@@ -136,12 +136,12 @@ export async function POST(
   const allowed = mime ? ALLOWED[mime] : undefined;
   if (!mime || !allowed) {
     return NextResponse.json(
-      { ok: false, error: "目前支持 JPG、PNG、WebP 照片，以及 MP4、MOV、WebM 视频" },
+      { ok: false, error: "Supported formats: JPG, PNG, WebP photos and MP4, MOV, WebM videos" },
       { status: 400 },
     );
   }
   if (allowed.kind === "image" && file.size > IMAGE_MAX_SIZE) {
-    return NextResponse.json({ ok: false, error: "照片请控制在 8MB 以内" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Photos must be under 8MB" }, { status: 400 });
   }
 
   const supabase = createSupabaseServiceClient();
@@ -152,7 +152,7 @@ export async function POST(
     .select("id", { count: "exact", head: true })
     .eq("pet_id", petId);
   if ((count ?? 0) >= 12) {
-    return NextResponse.json({ ok: false, error: "媒体数量已达上限（12 个）" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "You've reached the limit of 12 media items" }, { status: 400 });
   }
 
   const filePath = `pets/${petId}/${crypto.randomUUID()}.${allowed.ext}`;
@@ -162,7 +162,7 @@ export async function POST(
 
   if (uploadError) {
     return NextResponse.json(
-      { ok: false, error: `文件上传失败：${uploadError.message}` },
+      { ok: false, error: `Upload failed: ${uploadError.message}` },
       { status: 500 },
     );
   }
@@ -177,7 +177,7 @@ export async function POST(
       mime_type: mime,
       size_bytes: buffer.length,
       visibility: "private",
-      alt_text: allowed.kind === "video" ? "宠物视频" : null,
+      alt_text: allowed.kind === "video" ? "Pet video" : null,
     })
     .select("id, file_path")
     .single();
@@ -185,7 +185,7 @@ export async function POST(
   if (insertError || !media) {
     await supabase.storage.from(bucket).remove([filePath]);
     return NextResponse.json(
-      { ok: false, error: friendlyDbError(insertError?.message ?? "文件保存失败") },
+      { ok: false, error: friendlyDbError(insertError?.message ?? "Couldn't save the file") },
       { status: 500 },
     );
   }
@@ -241,12 +241,12 @@ export async function POST(
       });
     }
 
-    const message = error instanceof Error ? error.message : "视觉识别暂不可用";
+    const message = error instanceof Error ? error.message : "Vision recognition is temporarily unavailable";
     return NextResponse.json({
       ok: true,
       media: { id: media.id, path: media.file_path, kind: "image" },
       analysis: null,
-      warning: `照片已保存，但 AI 暂时没能看清这张照片：${message}`,
+      warning: `Photo saved, but the AI couldn't read it clearly yet: ${message}`,
     });
   }
 }

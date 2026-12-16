@@ -37,7 +37,7 @@ export function MediaManager({
         body: JSON.stringify({ mediaId: photo.id, visibility }),
       });
       const json = (await response.json()) as { ok: boolean; error?: string };
-      if (!response.ok || !json.ok) throw new Error(json.error || "可见范围没有保存成功");
+      if (!response.ok || !json.ok) throw new Error(json.error || "Couldn't save the visibility setting");
 
       setItems((prev) =>
         prev.map((item) =>
@@ -48,7 +48,7 @@ export function MediaManager({
       );
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "可见范围没有保存成功");
+      setError(err instanceof Error ? err.message : "Couldn't save the visibility setting");
     } finally {
       setPending(null);
     }
@@ -66,12 +66,12 @@ export function MediaManager({
         body: JSON.stringify({ mediaId: photo.id }),
       });
       const json = (await response.json()) as { ok: boolean; error?: string };
-      if (!response.ok || !json.ok) throw new Error(json.error || "封面没有保存成功");
+      if (!response.ok || !json.ok) throw new Error(json.error || "Couldn't save the cover");
 
       setItems((prev) => prev.map((item) => ({ ...item, isCover: item.id === photo.id })));
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "封面没有保存成功");
+      setError(err instanceof Error ? err.message : "Couldn't save the cover");
     } finally {
       setPending(null);
     }
@@ -83,13 +83,13 @@ export function MediaManager({
 
       <p className="mt-3 text-xs leading-6 text-muted">
         {isPublic
-          ? "主页已公开。只有标记为公开的照片会被访客看到，封面也只在公开的照片里选择。"
-          : "主页目前是私密的。公开主页后，这些设置才会生效。"}
+          ? "This page is public. Visitors only see photos marked public, and the cover can only be chosen from public media."
+          : "This page is private right now. These settings apply once you make it public."}
       </p>
 
       {items.length === 0 ? (
         <p className="mt-4 text-xs leading-6 text-muted">
-          还没有照片。可以在创建流程或 Life Studio 里添加。
+          No photos yet. Add some when you create the life or in Life Studio.
         </p>
       ) : (
         <ul className="mt-4 grid grid-cols-2 gap-3">
@@ -110,13 +110,13 @@ export function MediaManager({
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
                       src={photo.url}
-                      alt={photo.alt ?? "宠物照片"}
+                      alt={photo.alt ?? "Pet photo"}
                       className="size-full object-cover"
                     />
                   )}
                   {photo.isCover ? (
                     <span className="absolute left-1.5 top-1.5 rounded-full bg-white/85 px-2 py-0.5 text-[10px] text-accent-deep">
-                      封面
+                      Cover
                     </span>
                   ) : null}
                 </div>
@@ -137,7 +137,7 @@ export function MediaManager({
                     ) : (
                       <EyeOff className="size-3" />
                     )}
-                    {photo.visibility === "public" ? "公开中" : "仅自己"}
+                    {photo.visibility === "public" ? "Public" : "Only you"}
                   </button>
 
                   <button
@@ -151,7 +151,7 @@ export function MediaManager({
                     ) : (
                       <Star className="size-3" />
                     )}
-                    {photo.isCover ? "当前封面" : "设为封面"}
+                    {photo.isCover ? "Current cover" : "Set as cover"}
                   </button>
                 </div>
               </li>

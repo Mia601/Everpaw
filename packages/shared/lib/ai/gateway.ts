@@ -49,7 +49,7 @@ function extractJson(text: string) {
     if (start >= 0 && end > start) {
       return JSON.parse(trimmed.slice(start, end + 1));
     }
-    throw new Error("模型返回内容不是合法 JSON");
+    throw new Error("The model returned invalid JSON");
   }
 }
 
@@ -79,7 +79,7 @@ export async function callStructured<T>(params: {
   const config = getAIConfig();
   if (!config) {
     throw new AIUnavailableError(
-      "AI 服务尚未配置：请在 .env.local 中设置 AI_API_KEY（OpenAI 兼容接口）。",
+      "The AI service isn't configured. Set AI_API_KEY in .env.local (OpenAI-compatible endpoint).",
     );
   }
 
@@ -216,7 +216,7 @@ export async function callStructured<T>(params: {
           { role: "assistant", content: response.content },
           {
             role: "user",
-            content: `上面的 JSON 不符合要求：${issues}。请只输出修正后的完整 JSON，字段结构保持不变。`,
+            content: `The JSON above does not match the expected schema: ${issues}. Output only the corrected, complete JSON with the same structure.`,
           },
         ],
         responseFormat: { type: "json_object" },
@@ -225,7 +225,7 @@ export async function callStructured<T>(params: {
       result = parse(repair.content);
       if (!result.success) {
         throw new AIRequestError(
-          `模型输出未通过 Schema 校验：${result.error.issues[0]?.message || "unknown"}`,
+          `The model output failed schema validation: ${result.error.issues[0]?.message || "unknown"}`,
         );
       }
     }

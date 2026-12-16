@@ -39,12 +39,12 @@ export function DiscoverMore({
     try {
       const response = await fetch(`${getApiBaseUrl()}/api/discover?${params.toString()}`);
       const json = (await response.json()) as Page;
-      if (!response.ok || !json.ok) throw new Error(json.error || "加载失败，请稍后再试");
+      if (!response.ok || !json.ok) throw new Error(json.error || "Couldn't load more. Please try again.");
 
       setItems((prev) => [...prev, ...(json.lives ?? [])]);
       setCursor(json.nextCursor ?? "");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "加载失败，请稍后再试");
+      setError(err instanceof Error ? err.message : "Couldn't load more. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -71,10 +71,10 @@ export function DiscoverMore({
             className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/70 px-5 py-2.5 text-sm text-ink-soft transition hover:border-accent/45 hover:text-ink disabled:opacity-50"
           >
             {loading ? <Loader2 className="size-4 animate-spin" /> : null}
-            {loading ? "正在找更多故事" : "看看更多"}
+            {loading ? "Finding more stories" : "See more"}
           </button>
         ) : items.length > 0 ? (
-          <p className="text-xs text-muted">到这里就是全部公开的故事了。</p>
+          <p className="text-xs text-muted">That&apos;s every public story so far.</p>
         ) : null}
         {error ? <p className="text-xs text-accent-deep">{error}</p> : null}
       </div>

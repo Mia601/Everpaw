@@ -23,7 +23,7 @@ export async function GET(request: Request) {
     const page = await discoverLives({ query, species, cursor });
     return NextResponse.json({ ok: true, ...page });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "读取失败";
+    const message = error instanceof Error ? error.message : "Couldn't load the data";
     return NextResponse.json({ ok: false, error: friendlyDbError(message) }, { status: 500 });
   }
 }

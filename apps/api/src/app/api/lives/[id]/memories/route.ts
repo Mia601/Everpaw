@@ -3,6 +3,7 @@ import { NextResponse } from "next/server";
 import { getUserFromRequest } from "@everpaw/shared/lib/supabase/auth";
 import { friendlyDbError } from "@everpaw/shared/lib/life/errors";
 import { getLifeTimeline } from "@everpaw/shared/lib/life/updates";
+import { getWeightUnitPreference } from "@everpaw/shared/lib/utils";
 
 export const runtime = "nodejs";
 
@@ -15,13 +16,17 @@ export async function GET(
   const user = await getUserFromRequest(request);
 
   try {
-    const timeline = await getLifeTimeline(id, user?.id ?? null);
+    const timeline = await getLifeTimeline(
+      id,
+      user?.id ?? null,
+      getWeightUnitPreference(user?.user_metadata),
+    );
     if (!timeline) {
-      return NextResponse.json({ ok: false, error: "没有找到这个数字生命" }, { status: 404 });
+      return NextResponse.json({ ok: false, error: "Life not found" }, { status: 404 });
     }
     return NextResponse.json({ ok: true, timeline });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "读取失败";
+    const message = error instanceof Error ? error.message : "Couldn't load the data";
     return NextResponse.json({ ok: false, error: friendlyDbError(message) }, { status: 500 });
   }
 }

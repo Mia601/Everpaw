@@ -14,14 +14,14 @@ const createSchema = z.object({
 export async function GET(request: Request) {
   const user = await getUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
   try {
     const lives = await listOwnerLives(user.id);
     return NextResponse.json({ ok: true, lives });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "读取失败";
+    const message = error instanceof Error ? error.message : "Couldn't load the data";
     return NextResponse.json({ ok: false, error: friendlyDbError(message) }, { status: 500 });
   }
 }
@@ -33,7 +33,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   const user = await getUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
   const limit = rateLimit(`lives:draft:${user.id}`, 8, 60_000);
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
   const body = await request.json().catch(() => ({}));
   const parsed = createSchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ ok: false, error: "请求参数不正确" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Invalid request parameters" }, { status: 400 });
   }
 
   const supabase = createSupabaseServiceClient();
@@ -54,7 +54,7 @@ export async function POST(request: Request) {
 
   if (error || !data) {
     return NextResponse.json(
-      { ok: false, error: friendlyDbError(error?.message ?? "创建失败") },
+      { ok: false, error: friendlyDbError(error?.message ?? "Couldn't create the life") },
       { status: 500 },
     );
   }

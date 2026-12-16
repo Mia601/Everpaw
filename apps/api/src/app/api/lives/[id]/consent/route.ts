@@ -19,12 +19,12 @@ export async function GET(request: Request, context: Context) {
   const { id: petId } = await context.params;
   const user = await getUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
   const pet = await requirePetOwner(petId, user.id);
   if (!pet) {
-    return NextResponse.json({ ok: false, error: "没有找到这个数字生命" }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "Life not found" }, { status: 404 });
   }
 
   const consent = await getTrainingConsent(petId);
@@ -35,18 +35,18 @@ export async function POST(request: Request, context: Context) {
   const { id: petId } = await context.params;
   const user = await getUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
   const pet = await requirePetOwner(petId, user.id);
   if (!pet) {
-    return NextResponse.json({ ok: false, error: "没有找到这个数字生命" }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "Life not found" }, { status: 404 });
   }
 
   const body = await request.json().catch(() => null);
   const parsed = bodySchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ ok: false, error: "授权参数不正确" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Invalid consent value" }, { status: 400 });
   }
 
   try {
@@ -57,7 +57,7 @@ export async function POST(request: Request, context: Context) {
     });
     return NextResponse.json({ ok: true, consent, policyVersion: TRAINING_POLICY_VERSION });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "授权状态保存失败";
+    const message = error instanceof Error ? error.message : "Couldn't save your consent setting";
     return NextResponse.json({ ok: false, error: friendlyDbError(message) }, { status: 500 });
   }
 }

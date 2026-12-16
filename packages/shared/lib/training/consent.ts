@@ -78,7 +78,7 @@ export async function setTrainingConsent(params: {
     .single();
 
   if (error || !data) {
-    throw new Error(error?.message ?? "授权状态保存失败");
+    throw new Error(error?.message ?? "Couldn't save your consent setting");
   }
 
   return {

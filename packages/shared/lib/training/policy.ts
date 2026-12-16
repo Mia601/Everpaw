@@ -1,15 +1,16 @@
 /**
- * 训练数据授权条款（展示文案与版本号）。
- * 版本号会写进每条授权记录与样本，修改条款时必须升级版本，旧授权自动失效。
+ * Training data consent policy (display copy + version).
+ * The version is stored on every consent record and sample; changing the policy
+ * requires bumping the version so older consents stop applying.
  */
 export const TRAINING_POLICY_VERSION = "2026-12-training-v1";
 
 export const TRAINING_POLICY_SUMMARY =
-  "允许 Everpaw 把你在这只宠物上写下的描述、AI 的初始提取结果，以及你最终确认的版本，脱敏后用于改进模型。原始照片只保存在你的私有空间，不会直接进入训练集。你可以随时关闭，关闭后新的记录不再进入训练集，已有样本也会从训练数据集中移除。";
+  "You can allow Everpaw to use what you write about this pet, the AI's initial extraction, and the version you finally confirm — de-identified — to improve the model. Original photos stay in your private storage and never enter the training set directly. You can turn this off anytime; new records stop entering the training set and existing samples are removed from the training dataset.";
 
 export const TRAINING_POLICY_POINTS = [
-  "只使用你明确授权的数据；不授权就完全不采集。",
-  "导出训练集时自动脱敏：邮箱、手机号、身份证号、银行卡号。",
-  "健康相关描述只作为「主人观察」，不作为诊断依据。",
-  "关闭授权后，历史样本立即从训练数据集视图中消失。",
+  "Only data you explicitly authorize is used. Without consent, nothing is collected.",
+  "Training exports are automatically de-identified: email, phone, national ID and bank card numbers.",
+  "Health-related descriptions are treated as owner observations, never as diagnostic evidence.",
+  "When you turn consent off, historical samples disappear from the training dataset view immediately.",
 ];

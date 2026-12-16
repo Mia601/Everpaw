@@ -45,7 +45,7 @@ export const preferenceSchema = z.object({
 });
 
 export const suggestionSchema = z.object({
-  label: z.string().trim().min(1).max(12),
+  label: z.string().trim().min(1).max(40),
   prompt: z.string().trim().min(1).max(120),
 });
 
@@ -65,9 +65,9 @@ export const createAnalysisSchema = z.object({
 
 export type CreateAnalysisPayload = z.infer<typeof createAnalysisSchema>;
 
-/** 视觉档案的受控枚举：避免同一只宠物在不同照片里被写成互相矛盾的自由文本 */
-export const coatEnum = z.enum(["短毛", "中长毛", "长毛", "卷毛", "无毛", "不确定"]);
-export const bodyTypeEnum = z.enum(["小型", "中型", "大型", "不确定"]);
+/** Controlled vocabulary for the visual profile, so the same pet never gets contradictory free text */
+export const coatEnum = z.enum(["Short", "Medium-length", "Long", "Curly", "Hairless", "Unknown"]);
+export const bodyTypeEnum = z.enum(["Small", "Medium", "Large", "Unknown"]);
 
 /** 照片视觉理解结果 */
 export const visionAnalysisSchema = z.object({

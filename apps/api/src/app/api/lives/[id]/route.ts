@@ -25,11 +25,11 @@ export async function GET(
   try {
     const detail = await getLifeDetail(id, user?.id ?? null);
     if (!detail) {
-      return NextResponse.json({ ok: false, error: "没有找到这个数字生命" }, { status: 404 });
+      return NextResponse.json({ ok: false, error: "Life not found" }, { status: 404 });
     }
     return NextResponse.json({ ok: true, life: detail });
   } catch (error) {
-    const message = error instanceof Error ? error.message : "读取失败";
+    const message = error instanceof Error ? error.message : "Couldn't load the data";
     return NextResponse.json({ ok: false, error: friendlyDbError(message) }, { status: 500 });
   }
 }
@@ -42,7 +42,7 @@ export async function PATCH(
   const { id: petId } = await context.params;
   const user = await getUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
   const limit = rateLimit(`visibility:${user.id}`, 20, 60_000);
@@ -51,12 +51,12 @@ export async function PATCH(
   const body = await request.json().catch(() => null);
   const parsed = visibilitySchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ ok: false, error: "可见性参数不正确" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "Invalid visibility value" }, { status: 400 });
   }
 
   const pet = await requirePetOwner(petId, user.id);
   if (!pet) {
-    return NextResponse.json({ ok: false, error: "没有找到这个数字生命" }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "Life not found" }, { status: 404 });
   }
 
   const supabase = createSupabaseServiceClient();
@@ -87,7 +87,7 @@ export async function DELETE(
   const { id: petId } = await context.params;
   const user = await getUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
   const limit = rateLimit(`delete:${user.id}`, 10, 60_000);
@@ -95,7 +95,7 @@ export async function DELETE(
 
   const pet = await requirePetOwner(petId, user.id);
   if (!pet) {
-    return NextResponse.json({ ok: false, error: "没有找到这个数字生命" }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "Life not found" }, { status: 404 });
   }
 
   const supabase = createSupabaseServiceClient();

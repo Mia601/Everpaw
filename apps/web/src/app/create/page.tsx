@@ -4,7 +4,7 @@ import { CreateWorkspace } from "@/components/create/create-workspace";
 import { apiGet } from "@/lib/api-server";
 import { getCurrentUser } from "@/lib/supabase/server";
 
-export const metadata = { title: "创建数字生命" };
+export const metadata = { title: "Create a life" };
 
 export default async function CreatePage() {
   const user = await getCurrentUser();

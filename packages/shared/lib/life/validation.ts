@@ -173,10 +173,13 @@ export const studioAnalyzeSchema = z.object({
   attachmentIds: z.array(z.string().uuid()).max(6).default([]),
 });
 
-/** M2 · 主人确认（可能已经改过条目内容） */
+/** M2 · 主人确认（可能已经改过条目内容；也可以逐条拒绝或稍后再说） */
 export const studioConfirmSchema = z.object({
   inputId: z.string().uuid(),
-  items: z.array(lifeUpdateItemSchema).min(1).max(10),
+  items: z.array(lifeUpdateItemSchema).max(10).default([]),
+  /** 主人选择「稍后再说」的条目：不写入，但保留成下一次待确认 */
+  skippedItemIds: z.array(z.string().trim().min(1).max(64)).max(10).default([]),
+  rejectedItemIds: z.array(z.string().trim().min(1).max(64)).max(10).default([]),
 });
 
 export const memoryQuerySchema = z.object({
@@ -204,25 +207,25 @@ export function validateForCreation(payload: ConfirmLifePayload) {
   const problems: string[] = [];
   const { identity } = payload.draft;
 
-  if (!identity.name || identity.name.trim().length === 0) problems.push("还差一个名字");
-  if (!identity.species) problems.push("还不知道它是狗狗还是猫咪");
+  if (!identity.name || identity.name.trim().length === 0) problems.push("still needs a name");
+  if (!identity.species) problems.push("still needs a species (dog, cat or other)");
   if (payload.photoIds.length === 0 && !payload.skipPhotos) {
-    problems.push("上传一张照片，或者选择先不传照片");
+    problems.push("a photo, or choose to skip photos for now");
   }
   if (payload.draft.weight) {
     const kg = weightToKilograms(payload.draft.weight.value, payload.draft.weight.unit);
-    if (kg === null) problems.push("体重数值看起来不太对，请确认");
+    if (kg === null) problems.push("the weight doesn't look right");
   }
   if (
     identity.estimated_age_years != null &&
     (identity.estimated_age_years < 0 || identity.estimated_age_years > 60)
   ) {
-    problems.push("年龄数值看起来不太对，请确认");
+    problems.push("the age doesn't look right");
   }
   if (identity.birthday) {
     const birthday = new Date(identity.birthday);
     if (Number.isNaN(birthday.getTime()) || birthday.getTime() > Date.now()) {
-      problems.push("出生日期看起来不太对，请确认");
+      problems.push("the birthday doesn't look right");
     }
   }
 

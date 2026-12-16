@@ -15,7 +15,7 @@ export function ShareButton({ name }: { name: string | null }) {
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2200);
     } catch {
-      window.prompt(`复制这个链接分享「${name ?? "它"}」的主页`, url);
+      window.prompt(`Copy this link to share ${name ?? "their"} page`, url);
     }
   }
 
@@ -26,7 +26,7 @@ export function ShareButton({ name }: { name: string | null }) {
       className="inline-flex items-center gap-2 rounded-full border border-line bg-surface/80 px-4 py-2 text-xs text-ink-soft transition hover:border-accent/45 hover:text-ink"
     >
       {copied ? <Check className="size-3.5 text-leaf" /> : <Link2 className="size-3.5" />}
-      {copied ? "链接已复制" : "分享这份主页"}
+      {copied ? "Link copied" : "Share this page"}
     </button>
   );
 }

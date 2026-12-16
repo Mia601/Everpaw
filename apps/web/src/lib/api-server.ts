@@ -30,7 +30,7 @@ export async function apiGet<T>(path: string): Promise<ApiResult<T>> {
       return {
         ok: false,
         status: response.status,
-        error: json?.error ?? "读取失败",
+        error: json?.error ?? "Couldn't load the data",
       };
     }
 
@@ -39,7 +39,7 @@ export async function apiGet<T>(path: string): Promise<ApiResult<T>> {
     return {
       ok: false,
       status: 0,
-      error: error instanceof Error ? error.message : "读取失败",
+      error: error instanceof Error ? error.message : "Couldn't load the data",
     };
   }
 }

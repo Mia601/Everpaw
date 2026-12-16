@@ -18,7 +18,7 @@ export const maxDuration = 30;
 export async function POST(request: Request) {
   const user = await getUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
   const rate = rateLimit(`confirm:${user.id}`, 10, 60_000);
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   const parsed = confirmLifeSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, error: parsed.error.issues[0]?.message ?? "请求参数不正确" },
+      { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid request parameters" },
       { status: 400 },
     );
   }
@@ -36,7 +36,7 @@ export async function POST(request: Request) {
   const payload = parsed.data;
   const pet = await requirePetOwner(payload.petId, user.id);
   if (!pet) {
-    return NextResponse.json({ ok: false, error: "没有找到这个数字生命" }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "Life not found" }, { status: 404 });
   }
 
   // 幂等：已创建的草稿再次确认时直接返回，不重复写入。
@@ -65,7 +65,7 @@ export async function POST(request: Request) {
     const owned = new Set((mediaRows ?? []).map((row) => row.id));
     photoIds = photoIds.filter((id) => owned.has(id));
     if (photoIds.length === 0 && !payload.skipPhotos) {
-      return NextResponse.json({ ok: false, error: "照片归属校验失败，请重新上传" }, { status: 400 });
+      return NextResponse.json({ ok: false, error: "Those photos don't belong to this life. Please upload them again" }, { status: 400 });
     }
   }
 
@@ -122,11 +122,11 @@ export async function POST(request: Request) {
   if (error) {
     const message =
       error.message === "name_required"
-        ? "还差一个名字"
+        ? "A name is still missing"
         : error.message === "species_required"
-          ? "还不知道它是狗狗还是猫咪"
+          ? "The species is still unknown"
           : error.message === "pet_not_found"
-            ? "没有找到这个数字生命"
+            ? "Life not found"
             : friendlyDbError(error.message);
     return NextResponse.json({ ok: false, error: message }, { status: 400 });
   }

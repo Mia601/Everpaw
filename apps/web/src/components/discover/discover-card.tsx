@@ -3,7 +3,7 @@ import Link from "next/link";
 import type { DiscoverLife } from "@everpaw/shared/lib/life/queries";
 import { formatAge, SPECIES_LABEL } from "@everpaw/shared/lib/utils";
 
-/** 发现页卡片：服务端首屏与「加载更多」共用同一套渲染 */
+/** Shared card renderer for the server-rendered first page and "load more" */
 export function DiscoverCard({ life }: { life: DiscoverLife }) {
   const age = formatAge({
     birthday: life.birthday,
@@ -29,7 +29,7 @@ export function DiscoverCard({ life }: { life: DiscoverLife }) {
             // eslint-disable-next-line @next/next/no-img-element
             <img
               src={life.coverUrl}
-              alt={life.name ?? "宠物照片"}
+              alt={life.name ?? "Pet photo"}
               className="size-full object-cover transition duration-500 group-hover:scale-[1.03]"
             />
           )
@@ -43,13 +43,13 @@ export function DiscoverCard({ life }: { life: DiscoverLife }) {
       </div>
       <div className="px-5 py-5">
         <div className="flex items-baseline justify-between gap-3">
-          <h2 className="font-display text-2xl text-ink">{life.name ?? "未命名"}</h2>
+          <h2 className="font-display text-2xl text-ink">{life.name ?? "Unnamed"}</h2>
           {age ? <span className="text-xs text-muted">{age}</span> : null}
         </div>
         <p className="mt-1.5 text-sm text-muted">
           {[life.breed, life.species ? SPECIES_LABEL[life.species] : null]
             .filter(Boolean)
-            .join(" · ") || "等待更多描述"}
+            .join(" · ") || "Waiting for more details"}
         </p>
         {life.summary ? (
           <p className="mt-3 line-clamp-2 text-sm leading-6 text-ink-soft/80">{life.summary}</p>

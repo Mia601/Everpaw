@@ -159,7 +159,7 @@ export async function analyzePetPhoto(params: {
     task: "vision_analysis",
     role: "vision",
     system: VISION_SYSTEM_PROMPT,
-    user: `请观察这张宠物照片并输出外貌特征 JSON。${params.hint ? `主人补充：${params.hint}` : ""}`,
+    user: `Observe this pet photo and output the appearance JSON.${params.hint ? ` Owner adds: ${params.hint}` : ""}`,
     schema: visionAnalysisSchema,
     schemaName: "everpaw_vision_analysis",
     images: [{ dataUrl }],

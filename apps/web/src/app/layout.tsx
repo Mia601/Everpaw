@@ -1,7 +1,20 @@
 import type { Metadata } from "next";
+import { Fraunces, Inter } from "next/font/google";
 
 import { SiteHeader } from "@/components/site-header";
 import "./globals.css";
+
+const inter = Inter({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-inter",
+});
+
+const fraunces = Fraunces({
+  subsets: ["latin"],
+  display: "swap",
+  variable: "--font-fraunces",
+});
 
 export const metadata: Metadata = {
   title: {
@@ -9,12 +22,12 @@ export const metadata: Metadata = {
     template: "%s · Everpaw",
   },
   description:
-    "用自然语言记录宠物的生活，由 AI 理解并守护一段连续的生命记忆。每一只小生命，都有自己的故事。",
+    "Tell the story of your pet in your own words. Everpaw understands, remembers, and keeps a continuous life story for every paw.",
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="zh-CN">
+    <html lang="en-US" className={`${inter.variable} ${fraunces.variable}`}>
       <body className="min-h-dvh bg-background font-sans text-ink">
         <SiteHeader />
         <main>{children}</main>
@@ -25,7 +38,8 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
               <p className="mt-1">Every Paw Has a Story.</p>
             </div>
             <p className="max-w-sm leading-relaxed">
-              主人负责生活，AI 负责记忆。健康相关内容只作记录，不构成诊断或用药建议。
+              You live the life, Everpaw keeps the memory. Health notes are a record of your
+              observations, never a diagnosis or medical advice.
             </p>
           </div>
         </footer>

@@ -20,7 +20,7 @@ export async function POST(
   const { id: petId } = await context.params;
   const user = await getUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
   const limit = rateLimit(`memory-query:${user.id}`, 12, 60_000);
@@ -29,12 +29,12 @@ export async function POST(
   const body = await request.json().catch(() => null);
   const parsed = memoryQuerySchema.safeParse(body);
   if (!parsed.success) {
-    return NextResponse.json({ ok: false, error: "问题不能为空" }, { status: 400 });
+    return NextResponse.json({ ok: false, error: "The question can't be empty" }, { status: 400 });
   }
 
   const pet = await requirePetOwner(petId, user.id);
   if (!pet) {
-    return NextResponse.json({ ok: false, error: "没有找到这个数字生命" }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "Life not found" }, { status: 404 });
   }
 
   try {
@@ -57,10 +57,10 @@ export async function POST(
   } catch (error) {
     const message =
       error instanceof AIUnavailableError
-        ? "AI 服务还没有配置，暂时无法回答这个问题。"
+        ? "The AI service isn't configured, so this question can't be answered yet."
         : error instanceof Error
           ? error.message
-          : "暂时无法回答这个问题";
+          : "Couldn't answer that question right now";
 
     const callMeta = (error as ModelCallError).callMeta as ModelCallMeta | undefined;
     if (callMeta) {

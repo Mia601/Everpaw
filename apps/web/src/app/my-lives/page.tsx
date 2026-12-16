@@ -7,7 +7,7 @@ import { formatAge, SPECIES_LABEL } from "@everpaw/shared/lib/utils";
 import { apiGet } from "@/lib/api-server";
 import { getCurrentUser } from "@/lib/supabase/server";
 
-export const metadata = { title: "我的数字生命" };
+export const metadata = { title: "My Lives" };
 
 export default async function MyLivesPage() {
   const user = await getCurrentUser();
@@ -19,11 +19,11 @@ export default async function MyLivesPage() {
     return (
       <div className="mx-auto max-w-2xl px-5 py-20 sm:px-8">
         <p className="text-[11px] uppercase tracking-[0.28em] text-accent">Setup</p>
-        <h1 className="mt-3 font-display text-3xl text-ink">档案暂时读不出来</h1>
+        <h1 className="mt-3 font-display text-3xl text-ink">Your lives aren&apos;t loading</h1>
         <p className="mt-4 text-sm leading-7 text-ink-soft">{result.error}</p>
         <p className="mt-4 text-xs leading-6 text-muted">
-          如果这是本地环境，请确认独立 API 已启动（npm run dev:api），并检查
-          NEXT_PUBLIC_API_BASE_URL 与 Supabase 配置。
+          Running locally? Make sure the API is up (npm run dev:api) and that
+          NEXT_PUBLIC_API_BASE_URL plus your Supabase keys are set.
         </p>
       </div>
     );
@@ -36,32 +36,33 @@ export default async function MyLivesPage() {
       <div className="flex flex-wrap items-end justify-between gap-5">
         <div>
           <p className="text-[11px] uppercase tracking-[0.28em] text-accent">My Lives</p>
-          <h1 className="mt-3 font-display text-4xl text-ink">我的数字生命</h1>
+          <h1 className="mt-3 font-display text-4xl text-ink">The lives you keep</h1>
           <p className="mt-3 text-sm text-muted">
             {lives.length > 0
-              ? "它们的故事，都好好地留在这里。"
-              : "还没有数字生命。第一只，可以从一句话开始。"}
+              ? "Their stories are all here, safe and growing."
+              : "No lives yet. The first one can start with a single sentence."}
           </p>
         </div>
         <Link
           href="/create"
           className="rounded-full bg-accent px-5 py-3 text-sm font-medium text-white transition hover:bg-accent-deep"
         >
-          创建新的数字生命
+          Create a new life
         </Link>
       </div>
 
       {lives.length === 0 ? (
         <div className="mt-14 rounded-[28px] border border-dashed border-line bg-surface/60 px-6 py-16 text-center">
-          <p className="font-display text-2xl text-ink">这里还很安静</p>
+          <p className="font-display text-2xl text-ink">It&apos;s quiet here</p>
           <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-muted">
-            你不需要准备照片，也不需要填任何表。先说一句「我家有一只……」就够了。
+            No photos needed, no forms to fill in. Just start with &ldquo;I have a
+            &hellip;&rdquo; — the rest can come later.
           </p>
           <Link
             href="/create"
             className="mt-7 inline-flex rounded-full bg-accent px-6 py-3 text-sm font-medium text-white transition hover:bg-accent-deep"
           >
-            让第一个生命诞生
+            Bring the first life to life
           </Link>
         </div>
       ) : (
@@ -91,7 +92,7 @@ export default async function MyLivesPage() {
                         // eslint-disable-next-line @next/next/no-img-element
                         <img
                           src={life.coverUrl}
-                          alt={life.name ?? "宠物照片"}
+                          alt={life.name ?? "Pet photo"}
                           className="size-full object-cover transition duration-500 group-hover:scale-[1.03]"
                         />
                       )
@@ -105,13 +106,13 @@ export default async function MyLivesPage() {
                   </div>
                   <div className="px-5 py-5">
                     <div className="flex items-baseline justify-between gap-3">
-                      <h2 className="font-display text-2xl text-ink">{life.name ?? "未命名"}</h2>
+                      <h2 className="font-display text-2xl text-ink">{life.name ?? "Unnamed"}</h2>
                       {age ? <span className="text-xs text-muted">{age}</span> : null}
                     </div>
                     <p className="mt-1.5 text-sm text-muted">
                       {[life.breed, life.species ? SPECIES_LABEL[life.species] : null]
                         .filter(Boolean)
-                        .join(" · ") || "等待更多描述"}
+                        .join(" · ") || "Waiting for more details"}
                     </p>
                     {life.summary ? (
                       <p className="mt-3 line-clamp-2 text-sm leading-6 text-ink-soft/80">
