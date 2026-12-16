@@ -1,7 +1,9 @@
 import Link from "next/link";
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 
 import type { LifeDetail } from "@everpaw/shared/lib/life/queries";
+import { EVENT_LABEL } from "@everpaw/shared/lib/life/updates";
 import type { ConsentState } from "@everpaw/shared/lib/training/consent";
 import {
   formatAge,
@@ -11,10 +13,51 @@ import {
 } from "@everpaw/shared/lib/utils";
 
 import { LifeActions } from "@/components/life/life-actions";
+import { MediaManager } from "@/components/life/media-manager";
+import { ShareButton } from "@/components/life/share-button";
 import { TrainingConsent } from "@/components/life/training-consent";
 import { apiGet } from "@/lib/api-server";
 
-export const metadata = { title: "数字生命" };
+/** 公开主页的分享卡片：标题、简介与封面都来自主人公开的内容 */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const detail = await apiGet<{ life: LifeDetail }>(`/api/lives/${id}`);
+  if (!detail.ok) return { title: "数字生命" };
+
+  const { pet, identity, photos } = detail.data.life;
+  const name = pet.name ?? "一只小生命";
+  const age = formatAge({
+    birthday: identity?.birthday ?? null,
+    estimated_age_years: identity?.estimated_age_years ?? null,
+  });
+  const description =
+    pet.summary ??
+    ([identity?.breed, pet.species ? SPECIES_LABEL[pet.species] : null, age]
+      .filter(Boolean)
+      .join(" · ") || "在 Everpaw 上，一段会继续生长的生命记忆。");
+  const cover = photos[0]?.url;
+
+  return {
+    title: name,
+    description,
+    openGraph: {
+      title: `${name} · Everpaw`,
+      description,
+      type: "profile",
+      images: cover ? [{ url: cover }] : undefined,
+    },
+    twitter: {
+      card: "summary_large_image",
+      title: `${name} · Everpaw`,
+      description,
+      images: cover ? [cover] : undefined,
+    },
+  };
+}
 
 export default async function LifePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
@@ -101,6 +144,30 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
                 {pet.summary}
               </p>
               <p className="mt-4 text-xs text-muted">由 Everpaw 根据主人的描述整理，并经过主人确认。</p>
+            </section>
+          ) : null}
+
+          {life.moments.length > 0 ? (
+            <section>
+              <h2 className="text-[11px] uppercase tracking-[0.24em] text-accent">Moments</h2>
+              <ul className="mt-5 space-y-3">
+                {life.moments.map((moment) => (
+                  <li
+                    key={moment.id}
+                    className="rounded-2xl border border-line/80 bg-surface px-5 py-4"
+                  >
+                    <div className="flex flex-wrap items-baseline justify-between gap-2">
+                      <span className="text-[11px] uppercase tracking-[0.18em] text-accent-deep">
+                        {EVENT_LABEL[moment.event_type] ?? "记录"}
+                      </span>
+                      <span className="text-[11px] text-muted">{formatDate(moment.occurred_at)}</span>
+                    </div>
+                    <p className="mt-2 text-sm leading-7 text-ink-soft">
+                      {moment.description ?? "主人留下了一段回忆。"}
+                    </p>
+                  </li>
+                ))}
+              </ul>
             </section>
           ) : null}
 
@@ -216,6 +283,8 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
         </div>
 
         <aside className="space-y-8">
+          {pet.visibility === "public" ? <ShareButton name={pet.name} /> : null}
+
           {preferences.length > 0 ? (
             <section className="rounded-2xl border border-line/80 bg-surface px-5 py-5">
               <h2 className="text-xs uppercase tracking-[0.2em] text-muted">Likes</h2>
@@ -279,6 +348,14 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
 
           {life.isOwner ? (
             <LifeActions petId={pet.id} visibility={pet.visibility} name={pet.name} />
+          ) : null}
+
+          {life.isOwner ? (
+            <MediaManager
+              petId={pet.id}
+              photos={photos}
+              isPublic={pet.visibility === "public"}
+            />
           ) : null}
 
           {life.isOwner ? (

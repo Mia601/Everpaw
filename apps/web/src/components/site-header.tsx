@@ -17,6 +17,12 @@ export async function SiteHeader() {
         </Link>
 
         <nav className="flex items-center gap-1 text-sm sm:gap-3">
+          <Link
+            href="/discover"
+            className="rounded-full px-3 py-2 text-ink-soft transition hover:bg-accent-soft/60 hover:text-ink"
+          >
+            发现
+          </Link>
           {user ? (
             <>
               <Link

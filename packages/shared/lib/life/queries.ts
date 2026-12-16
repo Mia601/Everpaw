@@ -72,6 +72,138 @@ export async function listOwnerLives(userId: string): Promise<LifeCard[]> {
   });
 }
 
+export type DiscoverLife = {
+  id: string;
+  name: string | null;
+  species: string | null;
+  breed: string | null;
+  birthday: string | null;
+  estimated_age_years: number | null;
+  summary: string | null;
+  coverUrl: string | null;
+  coverKind: "image" | "video" | null;
+  updated_at: string;
+};
+
+export type DiscoverPage = {
+  lives: DiscoverLife[];
+  nextCursor: string | null;
+};
+
+/**
+ * 发现页：只列出主人主动公开的生命体。
+ * 搜索覆盖名字、简介和品种（品种在 pet_identity，先换出一批 pet_id 再一起 or）。
+ */
+export async function discoverLives(params: {
+  query?: string | null;
+  species?: string | null;
+  cursor?: string | null;
+  limit?: number;
+}): Promise<DiscoverPage> {
+  const supabase = createSupabaseServiceClient();
+  const limit = Math.min(Math.max(params.limit ?? 12, 1), 24);
+  const keyword = params.query?.trim() ?? "";
+
+  let base = supabase
+    .from("pets")
+    .select("id, name, species, summary, updated_at, cover_media_id")
+    .eq("visibility", "public")
+    .eq("status", "active");
+
+  if (params.species && ["dog", "cat", "other"].includes(params.species)) {
+    base = base.eq("species", params.species);
+  }
+
+  if (keyword) {
+    const escaped = keyword.replace(/[%,()]/g, " ");
+    const { data: breedHits } = await supabase
+      .from("pet_identity")
+      .select("pet_id")
+      .ilike("breed", `%${escaped}%`)
+      .limit(50);
+
+    const orParts = [`name.ilike.%${escaped}%`, `summary.ilike.%${escaped}%`];
+    const breedIds = (breedHits ?? []).map((row) => row.pet_id);
+    if (breedIds.length > 0) orParts.push(`id.in.(${breedIds.join(",")})`);
+    base = base.or(orParts.join(","));
+  }
+
+  if (params.cursor) {
+    base = base.lt("updated_at", params.cursor);
+  }
+
+  const { data, error } = await base
+    .order("updated_at", { ascending: false })
+    .limit(limit + 1);
+
+  if (error) throw new Error(error.message);
+
+  const rows = (data ?? []).slice(0, limit);
+  if (rows.length === 0) return { lives: [], nextCursor: null };
+
+  const petIds = rows.map((row) => row.id);
+
+  const [{ data: identityRows }, { data: mediaRows }] = await Promise.all([
+    supabase.from("pet_identity").select("pet_id, breed, birthday, estimated_age_years").in("pet_id", petIds),
+    supabase
+      .from("pet_media")
+      .select("id, pet_id, file_path, media_type")
+      .in("pet_id", petIds)
+      .eq("visibility", "public")
+      .order("created_at", { ascending: false }),
+  ]);
+
+  const identities = new Map((identityRows ?? []).map((row) => [row.pet_id, row]));
+  const mediaByPet = new Map<string, Array<{ id: string; file_path: string; media_type: string }>>();
+  for (const row of mediaRows ?? []) {
+    const list = mediaByPet.get(row.pet_id) ?? [];
+    list.push(row);
+    mediaByPet.set(row.pet_id, list);
+  }
+
+  // 封面优先使用主人指定的 cover_media_id，其次用最近一张公开媒体
+  const chosen: Array<{ pet_id: string; file_path: string; media_type: string } | null> = rows.map((row) => {
+    const list = mediaByPet.get(row.id) ?? [];
+    const cover = row.cover_media_id ? list.find((item) => item.id === row.cover_media_id) : null;
+    const picked = cover ?? list[0] ?? null;
+    return picked ? { pet_id: row.id, file_path: picked.file_path, media_type: picked.media_type } : null;
+  });
+
+  const urls = await signedUrlMap(
+    chosen.filter((item): item is NonNullable<typeof item> => Boolean(item)).map((item) => item.file_path),
+  );
+
+  const lives: DiscoverLife[] = rows.map((row, index) => {
+    const identity = identities.get(row.id);
+    const media = chosen[index];
+    return {
+      id: row.id,
+      name: row.name,
+      species: row.species,
+      breed: identity?.breed ?? null,
+      birthday: identity?.birthday ?? null,
+      estimated_age_years: identity?.estimated_age_years ?? null,
+      summary: row.summary,
+      coverUrl: media ? urls.get(media.file_path) ?? null : null,
+      coverKind: media ? (media.media_type === "video" ? "video" : "image") : null,
+      updated_at: row.updated_at,
+    };
+  });
+
+  const last = rows[rows.length - 1];
+  return {
+    lives,
+    nextCursor: data && data.length > limit ? last.updated_at : null,
+  };
+}
+
+export type LifeMoment = {
+  id: string;
+  event_type: string;
+  description: string | null;
+  occurred_at: string;
+};
+
 export type LifeDetail = {
   pet: {
     id: string;
@@ -104,7 +236,16 @@ export type LifeDetail = {
   openConditions: OpenCondition[];
   personality: string[];
   preferences: Array<{ category: string; description: string }>;
-  photos: Array<{ id: string; url: string; alt: string | null; kind: "image" | "video" }>;
+  photos: Array<{
+    id: string;
+    url: string;
+    alt: string | null;
+    kind: "image" | "video";
+    visibility: "private" | "public";
+    isCover: boolean;
+  }>;
+  /** 主人公开的生活事件：公开主页的「精选回忆」 */
+  moments: LifeMoment[];
   isOwner: boolean;
 };
 
@@ -133,6 +274,7 @@ export async function getLifeDetail(petId: string, viewerId: string | null): Pro
     personalityRes,
     mediaRes,
     conditionsRes,
+    momentsRes,
   ] = await Promise.all([
       supabase
         .from("pet_identity")
@@ -177,6 +319,15 @@ export async function getLifeDetail(petId: string, viewerId: string | null): Pro
         .eq("pet_id", petId)
         .eq("status", "observing")
         .order("started_at", { ascending: false }),
+      // 公开主页只展示主人标记为公开的生活事件，身份修正类事件不进精选回忆
+      supabase
+        .from("life_events")
+        .select("id, event_type, description, occurred_at")
+        .eq("pet_id", petId)
+        .eq("visibility", "public")
+        .neq("event_type", "identity_updated")
+        .order("occurred_at", { ascending: false })
+        .limit(6),
     ]);
 
   const allMedia = mediaRes.data ?? [];
@@ -244,7 +395,10 @@ export async function getLifeDetail(petId: string, viewerId: string | null): Pro
       url: urls.get(item.file_path) ?? "",
       alt: item.alt_text,
       kind: item.media_type === "video" ? "video" : "image",
+      visibility: item.visibility === "public" ? "public" : "private",
+      isCover: item.id === pet.cover_media_id,
     })),
+    moments: momentsRes.data ?? [],
     isOwner,
   };
 }

@@ -14,6 +14,7 @@
     "setup:supabase": "node scripts/setup-supabase.mjs",
     "verify:m1": "node scripts/verify-m1.mjs",
     "verify:m2": "node scripts/verify-m2.mjs",
+    "verify:m3": "node scripts/verify-m3.mjs",
     "eval:ai": "node scripts/eval-ai.mjs",
     "export:training": "node scripts/export-training-data.mjs"
   }

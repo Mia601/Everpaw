@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { z } from "zod";
 
 import { analyzePetPhoto } from "@everpaw/shared/lib/ai/analyze";
 import type { ModelCallError } from "@everpaw/shared/lib/ai/gateway";
@@ -47,6 +48,60 @@ function sniffMime(buffer: Buffer): string | null {
   // WebM / Matroska EBML 头
   if (buffer.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]))) return "video/webm";
   return null;
+}
+
+/** 单张媒体的公开/私密切换：主页整体公开时，主人仍可逐张收回 */
+const mediaVisibilitySchema = z.object({
+  mediaId: z.string().uuid(),
+  visibility: z.enum(["private", "public"]),
+});
+
+export async function PATCH(
+  request: Request,
+  context: { params: Promise<{ id: string }> },
+) {
+  const { id: petId } = await context.params;
+  const user = await getUserFromRequest(request);
+  if (!user) {
+    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
+  }
+
+  const limit = rateLimit(`media-visibility:${user.id}`, 60, 60_000);
+  if (!limit.allowed) return rateLimitResponse(limit.retryAfterMs ?? 60_000);
+
+  const body = await request.json().catch(() => null);
+  const parsed = mediaVisibilitySchema.safeParse(body);
+  if (!parsed.success) {
+    return NextResponse.json({ ok: false, error: "媒体参数不正确" }, { status: 400 });
+  }
+
+  const pet = await requirePetOwner(petId, user.id);
+  if (!pet) {
+    return NextResponse.json({ ok: false, error: "没有找到这个数字生命" }, { status: 404 });
+  }
+
+  const supabase = createSupabaseServiceClient();
+  const { data, error } = await supabase
+    .from("pet_media")
+    .update({ visibility: parsed.data.visibility })
+    .eq("id", parsed.data.mediaId)
+    .eq("pet_id", petId)
+    .select("id, visibility")
+    .maybeSingle();
+
+  if (error) {
+    return NextResponse.json({ ok: false, error: friendlyDbError(error.message) }, { status: 500 });
+  }
+  if (!data) {
+    return NextResponse.json({ ok: false, error: "没有找到这张照片" }, { status: 404 });
+  }
+
+  // 封面被收回时同步清空，避免公开页指向一张访客看不到的图片
+  if (parsed.data.visibility === "private" && pet.cover_media_id === data.id) {
+    await supabase.from("pets").update({ cover_media_id: null }).eq("id", petId);
+  }
+
+  return NextResponse.json({ ok: true, media: data });
 }
 
 export async function POST(

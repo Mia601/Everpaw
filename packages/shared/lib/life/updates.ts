@@ -18,7 +18,7 @@ import type {
 import { signedUrlMap } from "./queries";
 import { weightToKilograms } from "./validation";
 
-const EVENT_LABEL: Record<string, string> = {
+export const EVENT_LABEL: Record<string, string> = {
   daily: "日常",
   outing: "外出",
   travel: "旅行",
