@@ -246,6 +246,10 @@ export type LifeTimeline = {
   isOwner: boolean;
   entries: TimelineEntry[];
   snapshots: Array<{ version: number; reason: string | null; created_at: string }>;
+  /** Phase 2：筛选模式下的分页游标；完整模式下为 null */
+  nextCursor?: string | null;
+  /** Phase 2：是否处于筛选模式 */
+  filtered?: boolean;
 };
 
 export function emptyDraft(): LifeDraft {

@@ -1,10 +1,12 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { Suspense } from "react";
 
 import type { LifeTimeline, TimelineEntry } from "@everpaw/shared/types/life";
 import { formatDate } from "@everpaw/shared/lib/utils";
 
 import { MemoryCard } from "@/components/life/memory-card";
+import { TimelineControls } from "@/components/life/timeline-controls";
 import { apiGet } from "@/lib/api-server";
 
 export const metadata = { title: "Life Timeline" };
@@ -40,18 +42,38 @@ function reasonLabel(reason: string | null) {
     .join(" · ");
 }
 
+type SearchParams = Record<string, string | string[] | undefined>;
+
+function first(value: string | string[] | undefined) {
+  return Array.isArray(value) ? value[0] : value;
+}
+
 export default async function MemoriesPage({
   params,
+  searchParams,
 }: {
   params: Promise<{ id: string }>;
+  searchParams: Promise<SearchParams>;
 }) {
   const { id } = await params;
+  const sp = await searchParams;
 
-  const result = await apiGet<{ timeline: LifeTimeline }>(`/api/lives/${id}/memories`);
+  const filters = new URLSearchParams();
+  for (const key of ["kind", "from", "to", "query", "cursor"] as const) {
+    const value = first(sp[key]);
+    if (value) filters.set(key, value);
+  }
+  const suffix = filters.toString();
+  const result = await apiGet<{ timeline: LifeTimeline }>(
+    `/api/lives/${id}/memories${suffix ? `?${suffix}` : ""}`,
+  );
   if (!result.ok) notFound();
 
   const { timeline } = result.data;
   const groups = groupEntries(timeline.entries);
+  const hasActiveFilters = Boolean(
+    first(sp.kind) || first(sp.from) || first(sp.to) || first(sp.query),
+  );
 
   return (
     <div className="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
@@ -84,12 +106,34 @@ export default async function MemoriesPage({
         </p>
       </header>
 
+      <Suspense fallback={null}>
+        <TimelineControls isOwner={timeline.isOwner} />
+      </Suspense>
+
       {groups.length === 0 ? (
         <div className="mt-12 rounded-[28px] border border-dashed border-line bg-surface/60 px-6 py-16 text-center">
-          <p className="font-display text-2xl text-ink">The timeline is still quiet</p>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-muted">
-            Open Life Studio and say &ldquo;today&hellip;&rdquo; to leave the first memory.
-          </p>
+          {hasActiveFilters ? (
+            <>
+              <p className="font-display text-2xl text-ink">No memories match these filters</p>
+              <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-muted">
+                Try a different word or date range — their story is still all here.
+              </p>
+            </>
+          ) : timeline.isOwner ? (
+            <>
+              <p className="font-display text-2xl text-ink">The timeline is still quiet</p>
+              <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-muted">
+                Open Life Studio and say &ldquo;today&hellip;&rdquo; to leave the first memory.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="font-display text-2xl text-ink">Nothing shared just yet</p>
+              <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-muted">
+                The moments their owner chooses to share will appear here.
+              </p>
+            </>
+          )}
         </div>
       ) : (
         <div className="mt-10 space-y-10">

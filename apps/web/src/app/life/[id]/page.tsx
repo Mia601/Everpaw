@@ -160,6 +160,12 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
               Life timeline
             </Link>
             <Link
+              href={`/life/${pet.id}/evolution`}
+              className="rounded-full border border-line bg-surface px-4 py-2 text-xs text-ink-soft transition hover:border-accent/45 hover:text-ink"
+            >
+              How they&apos;ve changed
+            </Link>
+            <Link
               href="#photos"
               className="rounded-full border border-line bg-surface px-4 py-2 text-xs text-ink-soft transition hover:border-accent/45 hover:text-ink"
             >
