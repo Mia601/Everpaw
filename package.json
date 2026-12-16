@@ -2,31 +2,19 @@
   "name": "everpaw",
   "version": "0.1.0",
   "private": true,
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
   "scripts": {
-    "dev": "next dev",
-    "build": "next build",
-    "start": "next start",
-    "typecheck": "tsc --noEmit",
+    "dev:web": "npm run dev --workspace everpaw-web",
+    "dev:api": "npm run dev --workspace everpaw-api",
+    "build": "npm run build --workspaces --if-present",
+    "typecheck": "npm run typecheck --workspaces --if-present",
     "setup:supabase": "node scripts/setup-supabase.mjs",
     "verify:m1": "node scripts/verify-m1.mjs",
+    "verify:m2": "node scripts/verify-m2.mjs",
     "eval:ai": "node scripts/eval-ai.mjs",
     "export:training": "node scripts/export-training-data.mjs"
-  },
-  "dependencies": {
-    "@supabase/ssr": "^0.12.7",
-    "@supabase/supabase-js": "^2.120.0",
-    "lucide-react": "^0.468.0",
-    "next": "16.5.1",
-    "react": "19.3.1",
-    "react-dom": "19.3.1",
-    "zod": "^4.6.7"
-  },
-  "devDependencies": {
-    "@tailwindcss/postcss": "^4.1.0",
-    "@types/node": "^20",
-    "@types/react": "^19",
-    "@types/react-dom": "^19",
-    "tailwindcss": "^4.1.0",
-    "typescript": "^5"
   }
 }

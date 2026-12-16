@@ -52,8 +52,8 @@ const KEYS = { plus: readEnv("AI_API_KEY", { commented: true }), "8b": readEnv("
 // 复用生产环境的提示词与 schema
 fs.mkdirSync(path.join(OUT_DIR, ".tmp"), { recursive: true });
 for (const [source, out] of [
-  ["src/lib/ai/prompts.ts", "prompts.mjs"],
-  ["src/lib/ai/schemas.ts", "schemas.mjs"],
+  ["packages/shared/lib/ai/prompts.ts", "prompts.mjs"],
+  ["packages/shared/lib/ai/schemas.ts", "schemas.mjs"],
 ]) {
   const code = ts.transpileModule(fs.readFileSync(path.join(ROOT, source), "utf8"), {
     compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },

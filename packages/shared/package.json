@@ -1,0 +1,9 @@
+{
+  "name": "@everpaw/shared",
+  "version": "0.0.0",
+  "private": true,
+  "dependencies": {
+    "@supabase/supabase-js": "^2.120.0",
+    "zod": "^4.6.7"
+  }
+}

@@ -233,10 +233,10 @@ prompt_injection 7.0s、vision_probe 14.4s。
 业务代码（analyze.ts / 路由）
         │  只传 role: "understanding" | "vision"
         ▼
-src/lib/ai/gateway.ts      统一结构化调用 + 重试修复 + 记录耗时/token/成本
+packages/shared/lib/ai/gateway.ts      统一结构化调用 + 重试修复 + 记录耗时/token/成本
         │
-        ├── src/lib/ai/models.ts     模型注册表：许可证、上下文、能力、价格、数据条款
-        └── src/lib/ai/provider.ts   唯一 HTTP 出口（OpenAI 兼容 /chat/completions）
+        ├── packages/shared/lib/ai/models.ts     模型注册表：许可证、上下文、能力、价格、数据条款
+        └── packages/shared/lib/ai/provider.ts   唯一 HTTP 出口（OpenAI 兼容 /chat/completions）
 ```
 
 - **角色解析**：`AI_MODEL_UNDERSTANDING` / `AI_MODEL_VISION` → 回退 `AI_MODEL` → 默认 `qwen3-vl-8b-instruct`。

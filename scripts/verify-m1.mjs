@@ -29,6 +29,7 @@ if (fs.existsSync(envFile)) {
 }
 
 const SITE = process.env.EVERPAW_BASE_URL || "http://localhost:3000";
+const API = process.env.EVERPAW_API_BASE_URL || SITE;
 const SUPABASE_URL = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const ANON = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const SERVICE = process.env.SUPABASE_SERVICE_ROLE_KEY;
@@ -111,7 +112,7 @@ async function api(pathname, options = {}, token) {
     headers["Content-Type"] = "application/json";
     options.body = JSON.stringify(options.json);
   }
-  const response = await fetch(`${SITE}${pathname}`, {
+  const response = await fetch(`${API}${pathname}`, {
     ...options,
     headers,
     body: options.body,

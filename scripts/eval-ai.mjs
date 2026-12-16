@@ -239,18 +239,21 @@ function evaluateCheck(check, context) {
 }
 
 /* ── direct 模式：把仓库里真实的 gateway 复制到临时目录后直接加载 ──
- * 只做两件机械改写：去掉 `server-only`（Node 环境无 RSC）、把 `@/lib/ai/x` 换成相对路径。
- * 提示词、schema、网关逻辑本身完全来自 src/lib/ai，不复制一份实现。
+ * 只做两件机械改写：去掉 `server-only`（Node 环境无 RSC）、给相对导入补上 `.ts` 后缀。
+ * 提示词、schema、网关逻辑本身完全来自 packages/shared/lib/ai，不复制一份实现。
  */
 async function loadDirectPipeline() {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "everpaw-eval-"));
   fs.symlinkSync(path.join(ROOT, "node_modules"), path.join(dir, "node_modules"), "dir");
 
   for (const name of ["models", "provider", "gateway", "prompts", "schemas", "analyze"]) {
-    const source = fs.readFileSync(path.join(ROOT, "src", "lib", "ai", `${name}.ts`), "utf8");
+    const source = fs.readFileSync(
+      path.join(ROOT, "packages", "shared", "lib", "ai", `${name}.ts`),
+      "utf8",
+    );
     const rewritten = source
       .replace(/^import "server-only";\s*\n/m, "")
-      .replace(/from "@\/lib\/ai\/([A-Za-z0-9_-]+)"/g, 'from "./$1.ts"');
+      .replace(/from "\.\/([A-Za-z0-9_-]+)"/g, 'from "./$1.ts"');
     fs.writeFileSync(path.join(dir, `${name}.ts`), rewritten, "utf8");
   }
 
