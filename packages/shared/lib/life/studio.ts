@@ -94,9 +94,11 @@ export async function markInputHandled(params: {
   inputId: string;
   petId: string;
   decisions: Array<{ id: string; action: "accept" | "reject" | "skip" }>;
+  /** 并发确认抢占时写入的 applied_at 时间戳；传入后只更新自己抢占的那一行 */
+  claimedAt?: string | null;
 }): Promise<boolean> {
   const supabase = createSupabaseServiceClient();
-  const { error } = await supabase
+  const base = supabase
     .from("life_inputs")
     .update({
       status: "processed",
@@ -104,8 +106,12 @@ export async function markInputHandled(params: {
       applied_output: { decisions: params.decisions },
     })
     .eq("id", params.inputId)
-    .eq("pet_id", params.petId)
-    .is("applied_at", null);
+    .eq("pet_id", params.petId);
 
-  return !error;
+  const filtered = params.claimedAt
+    ? base.eq("applied_at", params.claimedAt)
+    : base.is("applied_at", null);
+
+  const { data, error } = await filtered.select("id");
+  return !error && (data?.length ?? 0) > 0;
 }

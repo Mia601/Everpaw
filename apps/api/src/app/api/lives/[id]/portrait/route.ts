@@ -79,7 +79,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
     return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
-  const limit = rateLimit(`portrait-create:${user.id}`, 10, 60_000);
+  const limit = await rateLimit(`portrait-create:${user.id}`, 10, 60_000);
   if (!limit.allowed) return rateLimitResponse(limit.retryAfterMs ?? 60_000);
 
   const body = await request.json().catch(() => null);

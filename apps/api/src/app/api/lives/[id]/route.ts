@@ -45,7 +45,7 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
-  const limit = rateLimit(`visibility:${user.id}`, 20, 60_000);
+  const limit = await rateLimit(`visibility:${user.id}`, 20, 60_000);
   if (!limit.allowed) return rateLimitResponse(limit.retryAfterMs ?? 60_000);
 
   const body = await request.json().catch(() => null);
@@ -90,7 +90,7 @@ export async function DELETE(
     return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
-  const limit = rateLimit(`delete:${user.id}`, 10, 60_000);
+  const limit = await rateLimit(`delete:${user.id}`, 10, 60_000);
   if (!limit.allowed) return rateLimitResponse(limit.retryAfterMs ?? 60_000);
 
   const pet = await requirePetOwner(petId, user.id);

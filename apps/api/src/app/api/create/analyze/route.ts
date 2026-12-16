@@ -37,7 +37,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
-  const rate = rateLimit(`analyze:${user.id}`, 12, 60_000);
+  const rate = await rateLimit(`analyze:${user.id}`, 12, 60_000);
   if (!rate.allowed) return rateLimitResponse(rate.retryAfterMs ?? 60_000);
 
   const body = await request.json().catch(() => null);

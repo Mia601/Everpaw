@@ -21,7 +21,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
-  const rate = rateLimit(`confirm:${user.id}`, 10, 60_000);
+  const rate = await rateLimit(`confirm:${user.id}`, 10, 60_000);
   if (!rate.allowed) return rateLimitResponse(rate.retryAfterMs ?? 60_000);
 
   const body = await request.json().catch(() => null);
@@ -67,6 +67,23 @@ export async function POST(request: Request) {
     if (photoIds.length === 0 && !payload.skipPhotos) {
       return NextResponse.json({ ok: false, error: "Those photos don't belong to this life. Please upload them again" }, { status: 400 });
     }
+  }
+
+  // 并发确认防护：用 draft → active 的原子状态迁移抢占建档权。
+  // 双击或重试时两个请求可能都通过前面的 status 检查，这里只有一个能拿到行，
+  // 另一个按幂等语义返回 alreadyCreated，避免 finalize_life 重复写入初始档案/事件/快照。
+  const { data: claimedPet, error: claimError } = await supabase
+    .from("pets")
+    .update({ status: "active" })
+    .eq("id", pet.id)
+    .eq("status", "draft")
+    .select("id");
+
+  if (claimError) {
+    return NextResponse.json({ ok: false, error: friendlyDbError(claimError.message) }, { status: 500 });
+  }
+  if (!claimedPet || claimedPet.length === 0) {
+    return NextResponse.json({ ok: true, id: pet.id, alreadyCreated: true });
   }
 
   const draft = normalizeDraftForStorage(payload.draft);
@@ -120,6 +137,8 @@ export async function POST(request: Request) {
   });
 
   if (error) {
+    // 建档失败：把抢占用 status 恢复为 draft，允许主人修正后重新确认
+    await supabase.from("pets").update({ status: "draft" }).eq("id", pet.id).eq("status", "active");
     const message =
       error.message === "name_required"
         ? "A name is still missing"

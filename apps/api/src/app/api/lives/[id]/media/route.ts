@@ -66,7 +66,7 @@ export async function PATCH(
     return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
-  const limit = rateLimit(`media-visibility:${user.id}`, 60, 60_000);
+  const limit = await rateLimit(`media-visibility:${user.id}`, 60, 60_000);
   if (!limit.allowed) return rateLimitResponse(limit.retryAfterMs ?? 60_000);
 
   const body = await request.json().catch(() => null);
@@ -114,7 +114,7 @@ export async function POST(
     return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
-  const limit = rateLimit(`media:${user.id}`, 20, 60_000);
+  const limit = await rateLimit(`media:${user.id}`, 20, 60_000);
   if (!limit.allowed) return rateLimitResponse(limit.retryAfterMs ?? 60_000);
 
   const pet = await requirePetOwner(petId, user.id);

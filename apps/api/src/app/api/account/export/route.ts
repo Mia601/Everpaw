@@ -35,7 +35,7 @@ export async function GET(request: Request) {
     return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
-  const limit = rateLimit(`account:export:${user.id}`, 3, 60_000);
+  const limit = await rateLimit(`account:export:${user.id}`, 3, 60_000);
   if (!limit.allowed) return rateLimitResponse(limit.retryAfterMs ?? 60_000);
 
   const supabase = createSupabaseServiceClient();
