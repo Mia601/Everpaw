@@ -355,7 +355,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
         Let them begin with one sentence
       </h1>
       <p className="mt-3 text-sm leading-7 text-muted">
-        No forms. Introduce them the way you would to a friend, say everything you remember, and Everpaw will understand — you decide what gets saved.
+        No forms. Introduce them the way you would to a friend, say everything you remember, and Lifemori will understand — you decide what gets saved.
       </p>
 
       {!aiReady ? (
@@ -438,7 +438,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
 
         {safetyFlags.length > 0 ? (
           <p className="rounded-2xl bg-leaf-soft px-4 py-3 text-xs leading-6 text-leaf">
-            {safetyFlags.join("; ")} If this continues or gets worse, please talk to a vet. Everpaw records; it never diagnoses.
+            {safetyFlags.join("; ")} If this continues or gets worse, please talk to a vet. Lifemori records; it never diagnoses.
           </p>
         ) : null}
 
@@ -607,7 +607,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
           </form>
 
           <p className="mt-2 text-center text-[11px] text-muted/80">
-            Everpaw records what you describe. Health-related content is not a diagnosis or medical advice.
+            Lifemori records what you describe. Health-related content is not a diagnosis or medical advice.
           </p>
         </div>
       </div>

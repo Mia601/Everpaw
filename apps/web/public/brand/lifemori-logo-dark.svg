@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 96" fill="none" role="img" aria-labelledby="title">
+  <title id="title">Lifemori</title>
+  <g transform="translate(8 12)">
+    <path d="M45.5 15.91 A21 21 0 1 1 18.5 15.91" stroke="#302522" stroke-width="6" stroke-linecap="round"/>
+    <path d="M42.39 26 A12 12 0 0 1 21.61 38" stroke="#302522" stroke-width="4" stroke-linecap="round" opacity="0.55"/>
+    <circle cx="32" cy="32" r="5.5" fill="#302522"/>
+  </g>
+  <text x="96" y="65" font-family="Georgia, 'Times New Roman', serif" font-size="58" letter-spacing="-1.5" fill="#302522">Lifemori</text>
+</svg>

@@ -43,21 +43,21 @@ export async function generateMetadata({
     pet.summary ??
     ([identity?.breed, pet.species ? SPECIES_LABEL[pet.species] : null, age]
       .filter(Boolean)
-      .join(" · ") || "A life story that keeps growing, on Everpaw.");
+      .join(" · ") || "A life story that keeps growing, on Lifemori.");
   const cover = photos[0]?.url;
 
   return {
     title: name,
     description,
     openGraph: {
-      title: `${name} · Everpaw`,
+      title: `${name} · Lifemori`,
       description,
       type: "profile",
       images: cover ? [{ url: cover }] : undefined,
     },
     twitter: {
       card: "summary_large_image",
-      title: `${name} · Everpaw`,
+      title: `${name} · Lifemori`,
       description,
       images: cover ? [cover] : undefined,
     },
@@ -117,7 +117,7 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
               <span className="text-xs tracking-[0.2em] text-muted">Waiting for the first photo</span>
             </div>
           )}
-          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#2c2016]/60 via-[#2c2016]/10 to-transparent px-6 pb-6 pt-20 sm:px-10 sm:pb-8">
+          <div className="absolute inset-x-0 bottom-0 bg-gradient-to-t from-[#302522]/70 via-[#302522]/15 to-transparent px-6 pb-6 pt-20 sm:px-10 sm:pb-8">
             <div className="flex flex-wrap items-end justify-between gap-4">
               <div>
                 <h1 className="font-display text-4xl text-white drop-shadow-sm sm:text-5xl">
@@ -198,7 +198,7 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
                 {pet.summary}
               </p>
               <p className="mt-4 text-xs text-muted">
-                Sorted by Everpaw from the owner&apos;s words, then confirmed by the owner.
+                Sorted by Lifemori from the owner&apos;s words, then confirmed by the owner.
               </p>
             </section>
           ) : null}
@@ -221,7 +221,7 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
                 <p className="text-sm text-ink-soft">No memories recorded yet</p>
                 <p className="mx-auto mt-2 max-w-sm text-xs leading-6 text-muted">
                   {life.isOwner
-                    ? "Open Life Studio and tell Everpaw about their day. You confirm everything before it's saved."
+                    ? "Open Life Studio and tell Lifemori about their day. You confirm everything before it's saved."
                     : "Their owner hasn't shared a memory yet."}
                 </p>
               </div>
@@ -531,7 +531,7 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
             href={life.isOwner ? "/my-lives" : "/"}
             className="inline-flex text-xs text-muted underline decoration-line underline-offset-4 hover:text-ink"
           >
-            {life.isOwner ? "Back to My Lives" : "Back to Everpaw"}
+            {life.isOwner ? "Back to My Lives" : "Back to Lifemori"}
           </Link>
         </aside>
       </div>

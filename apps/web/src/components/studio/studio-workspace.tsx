@@ -756,7 +756,7 @@ export function StudioWorkspace({
           </form>
 
           <p className="mt-2 text-center text-[11px] text-muted/80">
-            Everpaw records what you describe. Health-related content is not a diagnosis or medical advice.
+            Lifemori records what you describe. Health-related content is not a diagnosis or medical advice.
           </p>
         </div>
       </div>
@@ -922,7 +922,7 @@ function UpdatePreview({
 
       {preview.safetyFlags.length > 0 ? (
         <p className="mt-3 rounded-2xl bg-leaf-soft px-4 py-3 text-xs leading-6 text-leaf">
-          {preview.safetyFlags.join("; ")} If this continues or gets worse, please talk to a vet. Everpaw records; it never diagnoses.
+          {preview.safetyFlags.join("; ")} If this continues or gets worse, please talk to a vet. Lifemori records; it never diagnoses.
         </p>
       ) : null}
 

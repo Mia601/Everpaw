@@ -36,10 +36,10 @@ export default function ForgotPasswordPage() {
 
   return (
     <div className="mx-auto w-full max-w-md px-5 py-16 sm:py-24">
-      <p className="text-[11px] uppercase tracking-[0.28em] text-accent">Everpaw</p>
+      <p className="text-[11px] uppercase tracking-[0.28em] text-accent">Lifemori</p>
       <h1 className="mt-4 font-display text-3xl text-ink">Reset your password</h1>
       <p className="mt-3 text-sm leading-7 text-muted">
-        Enter the email you use for Everpaw and we&apos;ll send you a link to set a new password.
+        Enter the email you use for Lifemori and we&apos;ll send you a link to set a new password.
       </p>
 
       {sent ? (

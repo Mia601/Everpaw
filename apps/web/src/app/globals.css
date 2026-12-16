@@ -1,21 +1,24 @@
 @import "tailwindcss";
 
 @theme inline {
-  --color-background: #f7f4ee;
-  --color-surface: #fffdf8;
-  --color-ink: #34332f;
-  --color-ink-soft: #55524b;
-  --color-muted: #8a8175;
-  --color-line: #e6ddce;
-  --color-accent: #a66a45;
-  --color-accent-deep: #8a5434;
-  --color-accent-soft: #f2e5d8;
-  --color-leaf: #82917a;
-  --color-leaf-soft: #e8ede2;
+  /* Lifemori V2.0 — Vivid Editorial / Bright Red / Warm Ivory / Playful Contrast */
+  --color-background: #fff4e8;
+  --color-surface: #fffcf8;
+  --color-ink: #302522;
+  --color-ink-soft: #77645c;
+  --color-muted: #8c756a;
+  --color-line: #ebd9cb;
+  --color-accent: #f04438;
+  --color-accent-deep: #d92f28;
+  --color-accent-soft: #ffc8b8;
+  --color-peach: #ffc8b8;
+  --color-yellow: #ffd76a;
+  --color-leaf: #a9781c;
+  --color-leaf-soft: #ffe6a8;
 
-  --font-display: var(--font-fraunces), "Iowan Old Style", "Palatino Linotype", Georgia,
+  --font-display: var(--font-dm-serif), "Iowan Old Style", "Palatino Linotype", Georgia,
     serif;
-  --font-sans: var(--font-inter), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+  --font-sans: var(--font-dm-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
     "Helvetica Neue", Arial, sans-serif;
 }
 
@@ -31,18 +34,18 @@ body {
 }
 
 ::selection {
-  background: #ecd4bf;
-  color: #34332f;
+  background: #ffc8b8;
+  color: #302522;
 }
 
 :focus-visible {
-  outline: 2px solid #a66a45;
+  outline: 2px solid #f04438;
   outline-offset: 3px;
 }
 
 .font-display {
   font-family: var(--font-display);
-  letter-spacing: -0.015em;
+  letter-spacing: -0.02em;
 }
 
 .hairline {
@@ -50,18 +53,19 @@ body {
 }
 
 .grain {
-  background-image: radial-gradient(rgba(120, 102, 80, 0.05) 1px, transparent 1px);
-  background-size: 18px 18px;
+  background-image: radial-gradient(rgba(240, 68, 56, 0.05) 1px, transparent 1px);
+  background-size: 20px 20px;
 }
 
 .text-balance {
   text-wrap: balance;
 }
 
+/* Soft editorial reveal — used on hero copy and stacked cards */
 @keyframes rise {
   from {
     opacity: 0;
-    transform: translateY(10px);
+    transform: translateY(14px);
   }
   to {
     opacity: 1;
@@ -70,13 +74,29 @@ body {
 }
 
 .animate-rise {
-  animation: rise 0.5s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* Gentle image / card reveal for below-the-fold sections */
+@keyframes reveal {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.99);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.animate-reveal {
+  animation: reveal 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
 }
 
 @keyframes breathe {
   0%,
   100% {
-    opacity: 0.45;
+    opacity: 0.5;
   }
   50% {
     opacity: 1;
@@ -87,8 +107,18 @@ body {
   animation: breathe 2.4s ease-in-out infinite;
 }
 
-/* Quiet, paper-like scrollbar */
+/* Small hover lift for memory cards and interactive tiles */
+.lift {
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease,
+    border-color 0.25s ease;
+}
+
+.lift:hover {
+  transform: translateY(-3px);
+}
+
+/* Quiet scrollbar tuned to the warm palette */
 * {
   scrollbar-width: thin;
-  scrollbar-color: #ddd2c1 transparent;
+  scrollbar-color: #ebd9cb transparent;
 }

@@ -162,7 +162,7 @@ export function SettingsPanel({
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = url;
-      anchor.download = `everpaw-export-${new Date().toISOString().slice(0, 10)}.json`;
+      anchor.download = `lifemori-export-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
@@ -201,7 +201,7 @@ export function SettingsPanel({
         <section className="rounded-[24px] border border-line/80 bg-surface px-5 py-6 sm:px-6">
           <h2 className="font-display text-xl text-ink">Profile</h2>
           <p className="mt-1.5 text-xs leading-6 text-muted">
-            Used to greet you inside Everpaw. Your life pages never expose your email.
+            Used to greet you inside Lifemori. Your life pages never expose your email.
           </p>
           {profileError ? (
             <p className="mt-3 text-xs text-accent-deep">{profileError}</p>
@@ -380,7 +380,7 @@ export function SettingsPanel({
         <section className="rounded-[24px] border border-line/80 bg-surface px-5 py-6 sm:px-6">
           <h2 className="font-display text-xl text-ink">Your data</h2>
           <p className="mt-1.5 text-xs leading-6 text-muted">
-            Download everything Everpaw stores for this account: profile, every life, identity,
+            Download everything Lifemori stores for this account: profile, every life, identity,
             appearance, moments, inputs, weights, health observations, preferences, snapshots,
             training consents and AI usage logs. Photos and videos are included as metadata with
             temporary download links (valid for one hour).

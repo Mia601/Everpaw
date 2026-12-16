@@ -44,7 +44,7 @@ export default function ResetPasswordPage() {
 
   return (
     <div className="mx-auto w-full max-w-md px-5 py-16 sm:py-24">
-      <p className="text-[11px] uppercase tracking-[0.28em] text-accent">Everpaw</p>
+      <p className="text-[11px] uppercase tracking-[0.28em] text-accent">Lifemori</p>
       <h1 className="mt-4 font-display text-3xl text-ink">Set a new password</h1>
       <p className="mt-3 text-sm leading-7 text-muted">
         Choose a password you&apos;ll remember. At least 6 characters.

@@ -51,7 +51,7 @@ function LoginForm() {
 
   return (
     <div className="mx-auto w-full max-w-md px-5 py-16 sm:py-24">
-      <p className="text-[11px] uppercase tracking-[0.28em] text-accent">Everpaw</p>
+      <p className="text-[11px] uppercase tracking-[0.28em] text-accent">Lifemori</p>
       <h1 className="mt-4 font-display text-3xl text-ink">Welcome back</h1>
       <p className="mt-3 text-sm leading-7 text-muted">
         Sign in to pick up where you left off.
@@ -111,7 +111,7 @@ function LoginForm() {
       </div>
 
       <p className="mt-8 text-xs leading-6 text-muted">
-        By continuing you understand that Everpaw records observations described by owners.
+        By continuing you understand that Lifemori records observations described by owners.
         Health-related content is not a diagnosis or medical advice.
       </p>
     </div>

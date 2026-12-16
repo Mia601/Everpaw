@@ -3,7 +3,7 @@
  * 优先读 NEXT_PUBLIC_API_BASE_URL；未配置时按环境回落到默认值，
  * 保证本地双进程联调与线上部署都不依赖额外配置。
  */
-const PRODUCTION_API_BASE_URL = "https://everpaw-api.vercel.app";
+const PRODUCTION_API_BASE_URL = "https://lifemori-api.vercel.app";
 const LOCAL_API_BASE_URL = "http://localhost:3001";
 
 export function getApiBaseUrl() {

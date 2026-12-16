@@ -47,7 +47,7 @@ export function TrainingConsent({
         <div>
           <h2 className="text-xs uppercase tracking-[0.2em] text-muted">Training Data</h2>
           <p className="mt-3 text-sm leading-6 text-ink-soft">
-            Allow Everpaw to use this pet&apos;s records, de-identified, to improve how well it
+            Allow Lifemori to use this pet&apos;s records, de-identified, to improve how well it
             understands.
           </p>
         </div>

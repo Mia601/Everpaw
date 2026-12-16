@@ -1,0 +1,12 @@
+{
+  "name": "Lifemori",
+  "short_name": "Lifemori",
+  "description": "Every Life Has a Story Worth Keeping.",
+  "icons": [
+    { "src": "/brand/lifemori-symbol.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "theme_color": "#F04438",
+  "background_color": "#FFF4E8",
+  "display": "standalone",
+  "start_url": "/"
+}

@@ -79,7 +79,7 @@ export function MemoryCard({
   }
 
   return (
-    <article className="rounded-2xl border border-line/80 bg-surface px-5 py-4">
+    <article className="lift rounded-2xl border border-line/80 bg-surface px-5 py-4">
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <span className="flex items-center gap-1.5 text-[11px] uppercase tracking-[0.18em] text-accent-deep">
           {featured ? <Star className="size-3 fill-current" /> : null}
