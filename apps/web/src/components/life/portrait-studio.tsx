@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 
 import { apiFetch } from "@/lib/api-client";
+import { useToast } from "@/components/toast-provider";
 
 type Generation = {
   id: string;
@@ -56,12 +57,11 @@ function GenerationCard({
   onChanged: () => void;
   petId: string;
 }) {
+  const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function action(path: string, body?: unknown) {
     setBusy(true);
-    setError(null);
     try {
       const response = await apiFetch(`/api/lives/${petId}/portrait/${generation.id}${path}`, {
         method: "POST",
@@ -71,8 +71,9 @@ function GenerationCard({
       const json = (await response.json()) as { ok: boolean; error?: string };
       if (!response.ok || !json.ok) throw new Error(json.error || "Something went wrong");
       onChanged();
+      toast.success("Portrait updated");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Something went wrong");
+      toast.error(err instanceof Error ? err.message : "Something went wrong");
     } finally {
       setBusy(false);
     }
@@ -80,7 +81,6 @@ function GenerationCard({
 
   async function remove() {
     setBusy(true);
-    setError(null);
     try {
       const response = await apiFetch(`/api/lives/${petId}/portrait/${generation.id}`, {
         method: "DELETE",
@@ -88,8 +88,9 @@ function GenerationCard({
       const json = (await response.json()) as { ok: boolean; error?: string };
       if (!response.ok || !json.ok) throw new Error(json.error || "Couldn't remove the portrait");
       onChanged();
+      toast.success("Portrait deleted");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't remove the portrait");
+      toast.error(err instanceof Error ? err.message : "Couldn't remove the portrait");
     } finally {
       setBusy(false);
     }
@@ -169,8 +170,6 @@ function GenerationCard({
           </button>
         </div>
       ) : null}
-
-      {error ? <p className="mt-3 text-xs text-accent-deep">{error}</p> : null}
     </li>
   );
 }
@@ -191,10 +190,10 @@ export function PortraitStudio({
   sourcePhotos: SourcePhoto[];
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [generations, setGenerations] = useState(initialGenerations);
   const [selected, setSelected] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   const imageSources = useMemo(
     () => sourcePhotos.filter((photo) => photo.kind === "image"),
@@ -214,7 +213,6 @@ export function PortraitStudio({
   async function create() {
     if (!selected || busy) return;
     setBusy(true);
-    setError(null);
     try {
       const response = await apiFetch(`/api/lives/${petId}/portrait`, {
         method: "POST",
@@ -236,8 +234,9 @@ export function PortraitStudio({
       }
       setSelected(null);
       refresh();
+      toast.success("Portrait generation started");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't start the portrait");
+      toast.error(err instanceof Error ? err.message : "Couldn't start the portrait");
     } finally {
       setBusy(false);
     }
@@ -288,7 +287,6 @@ export function PortraitStudio({
               </p>
             </>
           )}
-          {error ? <p className="mt-4 text-xs text-accent-deep">{error}</p> : null}
         </section>
       ) : null}
 

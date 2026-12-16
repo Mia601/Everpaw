@@ -30,6 +30,7 @@ import {
   type WeightUnitPreference,
 } from "@everpaw/shared/lib/utils";
 import { apiFetch } from "@/lib/api-client";
+import { useToast } from "@/components/toast-provider";
 
 type Attachment = {
   id: string;
@@ -156,6 +157,7 @@ export function StudioWorkspace({
       ].join(" "),
     },
   ]);
+  const toast = useToast();
   const [composer, setComposer] = useState("");
   const [pending, setPending] = useState(false);
   const [uploading, setUploading] = useState(false);
@@ -454,6 +456,7 @@ export function StudioWorkspace({
       setPreview(null);
       setSuggestions([]);
       router.refresh();
+      toast.success(json.written ? "Your update has been saved" : "Kept for later");
     } catch (err) {
       const message = err instanceof Error ? err.message : "Couldn't save. Please try again.";
       setPreview((current) => (current ? { ...current, confirming: false, error: message } : current));

@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { apiFetch } from "@/lib/api-client";
+import { useToast } from "@/components/toast-provider";
 
 export type MemoryCardData = {
   id: string;
@@ -31,17 +32,16 @@ export function MemoryCard({
   canManage: boolean;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [visibility, setVisibility] = useState(memory.visibility);
   const [featured, setFeatured] = useState(memory.isFeatured);
   const [showSource, setShowSource] = useState(false);
   const [busy, setBusy] = useState<"visibility" | "featured" | "delete" | null>(null);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function patch(body: Record<string, unknown>, action: "visibility" | "featured") {
     if (busy) return false;
     setBusy(action);
-    setError(null);
     try {
       const response = await apiFetch(`/api/lives/${petId}/memories/${memory.id}`, {
         method: "PATCH",
@@ -51,9 +51,10 @@ export function MemoryCard({
       const json = (await response.json()) as { ok: boolean; error?: string };
       if (!response.ok || !json.ok) throw new Error(json.error || "Couldn't update this memory");
       router.refresh();
+      toast.success(action === "visibility" ? "Memory visibility updated" : "Milestone updated");
       return true;
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't update this memory");
+      toast.error(err instanceof Error ? err.message : "Couldn't update this memory");
       return false;
     } finally {
       setBusy(null);
@@ -63,7 +64,6 @@ export function MemoryCard({
   async function remove() {
     if (busy) return;
     setBusy("delete");
-    setError(null);
     try {
       const response = await apiFetch(`/api/lives/${petId}/memories/${memory.id}`, {
         method: "DELETE",
@@ -71,8 +71,11 @@ export function MemoryCard({
       const json = (await response.json()) as { ok: boolean; error?: string };
       if (!response.ok || !json.ok) throw new Error(json.error || "Couldn't delete this memory");
       router.refresh();
+      toast.success("Memory deleted");
+      setBusy(null);
+      setConfirmDelete(false);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't delete this memory");
+      toast.error(err instanceof Error ? err.message : "Couldn't delete this memory");
       setBusy(null);
       setConfirmDelete(false);
     }
@@ -172,8 +175,6 @@ export function MemoryCard({
               </button>
             )}
           </div>
-
-          {error ? <p className="mt-2 text-[11px] leading-5 text-accent-deep">{error}</p> : null}
         </>
       ) : null}
     </article>

@@ -7,6 +7,7 @@ import { useState } from "react";
 import type { LifeDetail } from "@everpaw/shared/lib/life/queries";
 
 import { apiFetch } from "@/lib/api-client";
+import { useToast } from "@/components/toast-provider";
 
 type Photo = LifeDetail["photos"][number];
 
@@ -21,14 +22,13 @@ export function MediaManager({
   isPublic: boolean;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [items, setItems] = useState<Photo[]>(photos);
   const [pending, setPending] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
 
   async function updateVisibility(photo: Photo, visibility: "private" | "public") {
     if (pending) return;
     setPending(`${photo.id}:visibility`);
-    setError(null);
 
     try {
       const response = await apiFetch(`/api/lives/${petId}/media`, {
@@ -47,8 +47,9 @@ export function MediaManager({
         ),
       );
       router.refresh();
+      toast.success(visibility === "public" ? "Photo is now public" : "Photo is private again");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't save the visibility setting");
+      toast.error(err instanceof Error ? err.message : "Couldn't save the visibility setting");
     } finally {
       setPending(null);
     }
@@ -57,7 +58,6 @@ export function MediaManager({
   async function updateCover(photo: Photo) {
     if (pending) return;
     setPending(`${photo.id}:cover`);
-    setError(null);
 
     try {
       const response = await apiFetch(`/api/lives/${petId}/cover`, {
@@ -70,8 +70,9 @@ export function MediaManager({
 
       setItems((prev) => prev.map((item) => ({ ...item, isCover: item.id === photo.id })));
       router.refresh();
+      toast.success("Cover photo updated");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't save the cover");
+      toast.error(err instanceof Error ? err.message : "Couldn't save the cover");
     } finally {
       setPending(null);
     }
@@ -159,8 +160,6 @@ export function MediaManager({
           })}
         </ul>
       )}
-
-      {error ? <p className="mt-3 text-xs leading-6 text-accent-deep">{error}</p> : null}
     </section>
   );
 }

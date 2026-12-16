@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 
 import { apiFetch } from "@/lib/api-client";
+import { useToast } from "@/components/toast-provider";
 
 type Visibility = "private" | "public";
 
@@ -18,16 +19,15 @@ export function LifeActions({
   name: string | null;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [current, setCurrent] = useState<Visibility>(visibility);
   const [pending, setPending] = useState<"visibility" | "delete" | null>(null);
   const [confirming, setConfirming] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function toggleVisibility() {
     if (pending) return;
     const next: Visibility = current === "public" ? "private" : "public";
     setPending("visibility");
-    setError(null);
 
     try {
       const response = await apiFetch(`/api/lives/${petId}`, {
@@ -40,8 +40,9 @@ export function LifeActions({
 
       setCurrent(next);
       router.refresh();
+      toast.success(next === "public" ? "This life is now public" : "This life is private again");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't save the visibility setting");
+      toast.error(err instanceof Error ? err.message : "Couldn't save the visibility setting");
     } finally {
       setPending(null);
     }
@@ -50,17 +51,17 @@ export function LifeActions({
   async function remove() {
     if (pending) return;
     setPending("delete");
-    setError(null);
 
     try {
       const response = await apiFetch(`/api/lives/${petId}`, { method: "DELETE" });
       const json = (await response.json()) as { ok: boolean; error?: string };
       if (!response.ok || !json.ok) throw new Error(json.error || "Couldn't delete this. Please try again.");
 
+      toast.success("This life has been deleted");
       router.replace("/my-lives");
       router.refresh();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Couldn't delete this. Please try again.");
+      toast.error(err instanceof Error ? err.message : "Couldn't delete this. Please try again.");
       setPending(null);
     }
   }
@@ -125,10 +126,7 @@ export function LifeActions({
         ) : (
           <button
             type="button"
-            onClick={() => {
-              setError(null);
-              setConfirming(true);
-            }}
+            onClick={() => setConfirming(true)}
             className="inline-flex items-center gap-2 text-xs text-muted transition hover:text-ink"
           >
             <Trash2 className="size-3.5" />
@@ -136,8 +134,6 @@ export function LifeActions({
           </button>
         )}
       </div>
-
-      {error ? <p className="mt-3 text-xs leading-6 text-accent-deep">{error}</p> : null}
     </section>
   );
 }

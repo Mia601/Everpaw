@@ -8,6 +8,7 @@ import {
   TRAINING_POLICY_SUMMARY,
 } from "@everpaw/shared/lib/training/policy";
 import { apiFetch } from "@/lib/api-client";
+import { useToast } from "@/components/toast-provider";
 
 export function TrainingConsent({
   petId,
@@ -16,13 +17,12 @@ export function TrainingConsent({
   petId: string;
   initialGranted: boolean;
 }) {
+  const toast = useToast();
   const [granted, setGranted] = useState(initialGranted);
   const [saving, setSaving] = useState(false);
-  const [error, setError] = useState<string | null>(null);
 
   async function update(next: boolean) {
     setSaving(true);
-    setError(null);
     try {
       const response = await apiFetch(`/api/lives/${petId}/consent`, {
         method: "POST",
@@ -34,8 +34,9 @@ export function TrainingConsent({
         throw new Error(data?.error ?? "Couldn't save. Please try again.");
       }
       setGranted(Boolean(data.consent?.granted));
+      toast.success(next ? "Training data is on" : "Training data is off");
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Couldn't save. Please try again.");
+      toast.error(caught instanceof Error ? caught.message : "Couldn't save. Please try again.");
     } finally {
       setSaving(false);
     }
@@ -89,7 +90,6 @@ export function TrainingConsent({
             {granted ? "On: future records can join the training candidate set" : "Off: no training samples are collected"}
           </span>
         )}
-        {error ? <span className="text-red-600">{error}</span> : null}
       </div>
     </section>
   );
