@@ -18,6 +18,7 @@
     "verify:m4a": "node scripts/verify-m4a.mjs",
     "verify:m4b": "node scripts/verify-m4b.mjs",
     "verify:m4c": "node scripts/verify-m4c.mjs",
+    "verify:m4d": "node scripts/verify-m4d.mjs",
     "eval:ai": "node scripts/eval-ai.mjs",
     "export:training": "node scripts/export-training-data.mjs"
   }
