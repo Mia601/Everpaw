@@ -4,7 +4,7 @@ import { answerMemoryQuestion, analyzeLifeUpdate } from "../ai/analyze";
 import type { ModelCallMeta } from "../ai/gateway";
 import type { LifeUpdateAnalysisPayload } from "../ai/schemas";
 import { createSupabaseServiceClient } from "../supabase/admin";
-import { formatAge } from "../utils";
+import { formatAge, formatWeightFromKg, type WeightUnitPreference } from "../utils";
 import type {
   ConditionRef,
   IdentityField,
@@ -19,27 +19,27 @@ import { signedUrlMap } from "./queries";
 import { weightToKilograms } from "./validation";
 
 export const EVENT_LABEL: Record<string, string> = {
-  daily: "日常",
-  outing: "外出",
-  travel: "旅行",
-  growth: "成长",
-  anniversary: "纪念日",
-  health_event: "健康事件",
-  other: "记录",
-  life_created: "诞生",
-  identity_updated: "档案修正",
-  health_observation: "健康观察",
-  health_recovered: "健康恢复",
+  daily: "Daily life",
+  outing: "Outing",
+  travel: "Travel",
+  growth: "Growing up",
+  anniversary: "Anniversary",
+  health_event: "Health event",
+  other: "Moment",
+  life_created: "First hello",
+  identity_updated: "Profile update",
+  health_observation: "Health observation",
+  health_recovered: "Recovered",
 };
 
 const IDENTITY_LABEL: Record<IdentityField, string> = {
-  name: "名字",
-  species: "宠物类型",
-  breed: "品种",
-  gender: "性别",
-  birthday: "出生日期",
-  estimated_age_years: "年龄",
-  base_appearance: "基础外貌",
+  name: "Name",
+  species: "Species",
+  breed: "Breed",
+  gender: "Gender",
+  birthday: "Birthday",
+  estimated_age_years: "Age",
+  base_appearance: "Base appearance",
 };
 
 export type UpdateContext = {
@@ -77,7 +77,7 @@ export async function getUpdateContext(petId: string): Promise<UpdateContext> {
     .maybeSingle();
 
   if (error) throw new Error(error.message);
-  if (!pet) throw new Error("没有找到这个数字生命");
+  if (!pet) throw new Error("Life not found");
 
   const [weightsRes, preferencesRes, eventsRes] = await Promise.all([
     supabase
@@ -328,11 +328,11 @@ export function prepareUpdateItems(
 
     if (openConditions.length > 1) {
       const options = openConditions
-        .map((condition) => `${condition.condition}${condition.body_part ? `（${condition.body_part}）` : ""}`)
-        .join("、");
-      questions.push(`你指的是哪一次健康观察？现在还在观察的有：${options}`);
+        .map((condition) => `${condition.condition}${condition.body_part ? ` (${condition.body_part})` : ""}`)
+        .join(", ");
+      questions.push(`Which observation do you mean? Still being watched: ${options}`);
     } else if (openConditions.length === 0) {
-      questions.push("现在没有正在观察的健康记录，这条恢复先不写入了。");
+      questions.push("There is no open health observation right now, so this recovery wasn't saved.");
     }
   }
 
@@ -435,7 +435,7 @@ export async function applyLifeUpdate(params: {
       case "weight": {
         const kg = weightToKilograms(item.value, item.unit);
         if (kg === null) {
-          return { ok: false, error: "体重数值看起来不太对，请确认后再保存。" };
+          return { ok: false, error: "That weight doesn't look right. Please check it and save again." };
         }
         weights.push({
           value: kg,
@@ -448,13 +448,13 @@ export async function applyLifeUpdate(params: {
         conditions.push({
           condition: item.description,
           body_part: item.body_part,
-          note: item.severity === "unknown" ? null : `主人描述严重程度：${item.severity}`,
+          note: item.severity === "unknown" ? null : `Owner-reported severity: ${item.severity}`,
           description: item.body_part ? `${item.body_part}：${item.description}` : item.description,
         });
         break;
       case "health_recovered":
         if (!item.target_condition_id) {
-          return { ok: false, error: "请先选择要恢复的健康记录。" };
+          return { ok: false, error: "Choose which health observation has recovered first." };
         }
         resolutions.push({
           condition_id: item.target_condition_id,
@@ -486,7 +486,7 @@ export async function applyLifeUpdate(params: {
         if (!normalized.ok) {
           return {
             ok: false,
-            error: `${IDENTITY_LABEL[item.field]}的内容看起来不太对，请确认后再保存。`,
+            error: `${IDENTITY_LABEL[item.field]} doesn't look right. Please check it and save again.`,
           };
         }
         identity[item.field] = normalized.value;
@@ -537,10 +537,10 @@ export async function applyLifeUpdate(params: {
 
   if (error) {
     if (error.message.includes("condition_not_found")) {
-      return { ok: false, error: "这条健康记录已经恢复或不存在，请重新选择。" };
+      return { ok: false, error: "That health observation has already recovered or no longer exists. Pick another one." };
     }
     if (error.message.includes("pet_not_found")) {
-      return { ok: false, error: "没有找到这个数字生命。" };
+      return { ok: false, error: "Life not found." };
     }
     return { ok: false, error: error.message };
   }
@@ -590,6 +590,7 @@ export async function applyLifeUpdate(params: {
 export async function getLifeTimeline(
   petId: string,
   viewerId: string | null,
+  weightUnit: WeightUnitPreference = "kg",
 ): Promise<LifeTimeline | null> {
   const supabase = createSupabaseServiceClient();
 
@@ -607,7 +608,7 @@ export async function getLifeTimeline(
 
   const eventsQuery = supabase
     .from("life_events")
-    .select("id, event_type, description, occurred_at, data, visibility")
+    .select("id, event_type, description, occurred_at, data, visibility, source_input_id")
     .eq("pet_id", petId)
     .order("occurred_at", { ascending: false })
     .limit(120);
@@ -642,17 +643,41 @@ export async function getLifeTimeline(
       : Promise.resolve({ data: [] as Array<{ version: number; reason: string | null; created_at: string }> }),
   ]);
 
-  const eventEntries: TimelineEntry[] = (eventsRes.data ?? []).map((row) => ({
+  const eventRows = eventsRes.data ?? [];
+
+  // 原始输入只对主人开放：主人可以逐条回溯「这句话是怎么来的」
+  const inputTexts = new Map<string, string>();
+  if (isOwner) {
+    const inputIds = Array.from(
+      new Set(
+        eventRows
+          .map((row) => row.source_input_id)
+          .filter((value): value is string => Boolean(value)),
+      ),
+    );
+    if (inputIds.length > 0) {
+      const { data: inputRows } = await supabase
+        .from("life_inputs")
+        .select("id, raw_text")
+        .in("id", inputIds);
+      for (const row of inputRows ?? []) inputTexts.set(row.id, row.raw_text);
+    }
+  }
+
+  const eventEntries: TimelineEntry[] = eventRows.map((row) => ({
     id: `event:${row.id}`,
     kind: "event",
-    title: EVENT_LABEL[row.event_type] ?? "记录",
+    title: EVENT_LABEL[row.event_type] ?? "Moment",
     detail:
       row.event_type === "identity_updated"
-        ? "身份信息已更新，旧值保留在历史里。"
+        ? "Profile details were updated; the previous values stay in history."
         : row.description,
     occurred_at: row.occurred_at,
     visibility: row.visibility === "public" ? "public" : "private",
     media: null,
+    is_featured: Boolean((row.data as { featured?: boolean } | null)?.featured),
+    source_input_id: row.source_input_id,
+    source_text: row.source_input_id ? inputTexts.get(row.source_input_id) ?? null : null,
   }));
 
   // 体重按时间正序计算差值，再放回时间线
@@ -667,11 +692,14 @@ export async function getLifeTimeline(
     return {
       id: `weight:${row.id}`,
       kind: "weight",
-      title: `体重 ${Number(row.value_number)} ${row.unit ?? "kg"}`,
+      title: `Weight ${formatWeightFromKg(Number(row.value_number), weightUnit)}`,
       detail:
         delta === null
-          ? "第一次体重记录"
-          : `比上次${delta >= 0 ? "增加" : "减少"} ${Math.abs(delta)} kg`,
+          ? "First weight record"
+          : `${delta >= 0 ? "Up" : "Down"} ${formatWeightFromKg(
+              Math.abs(delta),
+              weightUnit,
+            )} since last time`,
       occurred_at: row.recorded_at,
       visibility: "private",
       media: null,
@@ -683,7 +711,7 @@ export async function getLifeTimeline(
   const photoEntries: TimelineEntry[] = mediaRows.map((row) => ({
     id: `photo:${row.id}`,
     kind: "photo",
-    title: row.media_type === "video" ? "视频记录" : "照片记录",
+    title: row.media_type === "video" ? "Video memory" : "Photo memory",
     detail: row.alt_text ?? null,
     occurred_at: row.created_at,
     visibility: row.visibility === "public" ? "public" : "private",
@@ -761,7 +789,7 @@ export async function answerMemoryQuery(params: {
         .limit(30),
     ]);
 
-  if (!petRes.data) throw new Error("没有找到这个数字生命");
+  if (!petRes.data) throw new Error("Life not found");
 
   const weights = weightsRes.data ?? [];
   const events = eventsRes.data ?? [];
@@ -774,7 +802,7 @@ export async function answerMemoryQuery(params: {
     evidenceMap.set(`weight:${row.id}`, {
       kind: "weight",
       id: `weight:${row.id}`,
-      label: `体重 ${Number(row.value_number)} ${row.unit ?? "kg"}`,
+      label: `Weight ${Number(row.value_number)} ${row.unit ?? "kg"}`,
       occurred_at: row.recorded_at,
     });
   }
@@ -815,7 +843,7 @@ export async function answerMemoryQuery(params: {
     return {
       answer: {
         found: false,
-        answer: "还没有可以检索的记录。先在 Life Studio 里记下它的日常，我才能回答这个问题。",
+        answer: "There are no records to search yet. Add a few everyday moments in Life Studio and I can answer this.",
         evidence: [],
         follow_up: null,
       },

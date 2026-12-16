@@ -3,6 +3,7 @@ import "server-only";
 import { createSupabaseServiceClient } from "../supabase/admin";
 import { getMediaBucket } from "../supabase/env";
 import type { OpenCondition } from "../../types/life";
+import { getPendingUpdate } from "./studio";
 
 export type LifeCard = {
   id: string;
@@ -12,6 +13,7 @@ export type LifeCard = {
   estimated_age_years: number | null;
   birthday: string | null;
   summary: string | null;
+  visibility: "private" | "public";
   coverUrl: string | null;
   coverKind: "image" | "video" | null;
   updated_at: string;
@@ -34,7 +36,7 @@ export async function listOwnerLives(userId: string): Promise<LifeCard[]> {
   const { data, error } = await supabase
     .from("pets")
     .select(
-      "id, name, species, summary, updated_at, cover_media_id, pet_identity(breed, birthday, estimated_age_years), pet_media!pets_cover_media_id_fkey(file_path, media_type)",
+      "id, name, species, summary, visibility, updated_at, cover_media_id, pet_identity(breed, birthday, estimated_age_years), pet_media!pets_cover_media_id_fkey(file_path, media_type)",
     )
     .eq("owner_id", userId)
     .eq("status", "active")
@@ -62,6 +64,7 @@ export async function listOwnerLives(userId: string): Promise<LifeCard[]> {
       name: row.name,
       species: row.species,
       summary: row.summary,
+      visibility: row.visibility === "public" ? "public" : "private",
       updated_at: row.updated_at,
       breed: identity?.breed ?? null,
       birthday: identity?.birthday ?? null,
@@ -202,6 +205,11 @@ export type LifeMoment = {
   event_type: string;
   description: string | null;
   occurred_at: string;
+  visibility: "private" | "public";
+  is_featured: boolean;
+  source_input_id: string | null;
+  /** 主人视角下这条记忆来自哪段原始文字；访客始终为 null */
+  source_text: string | null;
 };
 
 export type LifeDetail = {
@@ -244,8 +252,12 @@ export type LifeDetail = {
     visibility: "private" | "public";
     isCover: boolean;
   }>;
-  /** 主人公开的生活事件：公开主页的「精选回忆」 */
+  /** 主人视角：最近的生活记忆（含私密）；访客只看到公开的 */
   moments: LifeMoment[];
+  /** 主人标记为重要的生命事件 */
+  milestones: LifeMoment[];
+  /** 已解析但尚未确认的输入：刷新后仍可继续确认 */
+  pendingInputId: string | null;
   isOwner: boolean;
 };
 
@@ -266,6 +278,23 @@ export async function getLifeDetail(petId: string, viewerId: string | null): Pro
   const isOwner = Boolean(viewerId && pet.owner_id === viewerId);
   if (!isOwner && !(pet.visibility === "public" && pet.status === "active")) return null;
 
+  const momentsQuery = supabase
+    .from("life_events")
+    .select("id, event_type, description, occurred_at, visibility, data, source_input_id")
+    .eq("pet_id", petId)
+    .neq("event_type", "identity_updated")
+    .order("occurred_at", { ascending: false })
+    .limit(isOwner ? 8 : 6);
+
+  const milestonesQuery = supabase
+    .from("life_events")
+    .select("id, event_type, description, occurred_at, visibility, data, source_input_id")
+    .eq("pet_id", petId)
+    .neq("event_type", "identity_updated")
+    .eq("data->>featured", "true")
+    .order("occurred_at", { ascending: false })
+    .limit(5);
+
   const [
     identityRes,
     appearanceRes,
@@ -275,6 +304,7 @@ export async function getLifeDetail(petId: string, viewerId: string | null): Pro
     mediaRes,
     conditionsRes,
     momentsRes,
+    milestonesRes,
   ] = await Promise.all([
       supabase
         .from("pet_identity")
@@ -300,6 +330,7 @@ export async function getLifeDetail(petId: string, viewerId: string | null): Pro
         .from("pet_preferences")
         .select("category, description")
         .eq("pet_id", petId)
+        .eq("is_active", true)
         .order("created_at", { ascending: true }),
       supabase
         .from("state_records")
@@ -320,14 +351,8 @@ export async function getLifeDetail(petId: string, viewerId: string | null): Pro
         .eq("status", "observing")
         .order("started_at", { ascending: false }),
       // 公开主页只展示主人标记为公开的生活事件，身份修正类事件不进精选回忆
-      supabase
-        .from("life_events")
-        .select("id, event_type, description, occurred_at")
-        .eq("pet_id", petId)
-        .eq("visibility", "public")
-        .neq("event_type", "identity_updated")
-        .order("occurred_at", { ascending: false })
-        .limit(6),
+      isOwner ? momentsQuery : momentsQuery.eq("visibility", "public"),
+      isOwner ? milestonesQuery : milestonesQuery.eq("visibility", "public"),
     ]);
 
   const allMedia = mediaRes.data ?? [];
@@ -346,6 +371,41 @@ export async function getLifeDetail(petId: string, viewerId: string | null): Pro
     body_type?: string | null;
     coat?: string | null;
   };
+
+  const momentRows = momentsRes.data ?? [];
+  const milestoneRows = milestonesRes.data ?? [];
+
+  // 原始输入只给主人看：每条记忆都能点到「这句话是我说的」
+  const inputTexts = new Map<string, string>();
+  if (isOwner) {
+    const inputIds = Array.from(
+      new Set(
+        [...momentRows, ...milestoneRows]
+          .map((row) => row.source_input_id)
+          .filter((value): value is string => Boolean(value)),
+      ),
+    );
+    if (inputIds.length > 0) {
+      const { data: inputRows } = await supabase
+        .from("life_inputs")
+        .select("id, raw_text")
+        .in("id", inputIds);
+      for (const row of inputRows ?? []) inputTexts.set(row.id, row.raw_text);
+    }
+  }
+
+  const toMoment = (row: (typeof momentRows)[number]): LifeMoment => ({
+    id: row.id,
+    event_type: row.event_type,
+    description: row.description,
+    occurred_at: row.occurred_at,
+    visibility: row.visibility === "public" ? "public" : "private",
+    is_featured: Boolean((row.data as { featured?: boolean } | null)?.featured),
+    source_input_id: row.source_input_id,
+    source_text: row.source_input_id ? inputTexts.get(row.source_input_id) ?? null : null,
+  });
+
+  const pendingInputId = isOwner ? (await getPendingUpdate(petId))?.inputId ?? null : null;
 
   return {
     pet: {
@@ -398,7 +458,9 @@ export async function getLifeDetail(petId: string, viewerId: string | null): Pro
       visibility: item.visibility === "public" ? "public" : "private",
       isCover: item.id === pet.cover_media_id,
     })),
-    moments: momentsRes.data ?? [],
+    moments: momentRows.map(toMoment),
+    milestones: milestoneRows.map(toMoment),
+    pendingInputId,
     isOwner,
   };
 }

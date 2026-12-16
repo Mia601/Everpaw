@@ -223,6 +223,22 @@ export type TimelineEntry = {
   occurred_at: string;
   visibility: "private" | "public";
   media: { url: string; kind: "image" | "video" } | null;
+  /** 主人标记的重要生命事件 */
+  is_featured?: boolean;
+  /** 溯源：这条记忆来自哪一次原始输入 */
+  source_input_id?: string | null;
+  source_text?: string | null;
+};
+
+/** 解析成功、但主人还没确认的那一次输入 */
+export type PendingUpdate = {
+  inputId: string;
+  rawText: string;
+  summary: string | null;
+  items: LifeUpdateItem[];
+  questions: string[];
+  safetyFlags: string[];
+  createdAt: string;
 };
 
 export type LifeTimeline = {

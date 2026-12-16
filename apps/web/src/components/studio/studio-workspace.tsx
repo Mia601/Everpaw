@@ -24,7 +24,11 @@ import type {
   OpenCondition,
   Suggestion,
 } from "@everpaw/shared/types/life";
-import { formatDate } from "@everpaw/shared/lib/utils";
+import {
+  formatDate,
+  formatWeightFromKg,
+  type WeightUnitPreference,
+} from "@everpaw/shared/lib/utils";
 import { apiFetch } from "@/lib/api-client";
 
 type Attachment = {
@@ -44,12 +48,18 @@ type StudioMessage = {
   receipts?: string[];
 };
 
+type Decision = "accept" | "reject" | "skip";
+
 type Preview = {
   inputId: string;
+  rawText: string | null;
   summary: string | null;
   items: LifeUpdateItem[];
   questions: string[];
   safetyFlags: string[];
+  decisions: Record<string, Decision>;
+  /** 从服务端恢复的预览：刷新页面后还能继续确认 */
+  restored: boolean;
   confirming: boolean;
   error: string | null;
 };
@@ -77,10 +87,26 @@ type ConfirmResponse = {
   eventCount?: number;
   conditionCount?: number;
   resolvedCount?: number;
+  written?: number;
+  skipped?: number;
+  rejected?: number;
   state?: {
     weight: { value: number; unit: string; recorded_at: string } | null;
     deltaKg: number | null;
   };
+};
+
+type PendingResponse = {
+  ok: boolean;
+  pending: {
+    inputId: string;
+    rawText: string;
+    summary: string | null;
+    items: LifeUpdateItem[];
+    questions: string[];
+    safetyFlags: string[];
+    createdAt: string;
+  } | null;
 };
 
 const ACCEPTED_MEDIA: Record<string, { kind: "image" | "video"; maxSize: number }> = {
@@ -93,17 +119,19 @@ const ACCEPTED_MEDIA: Record<string, { kind: "image" | "video"; maxSize: number 
 };
 
 const INITIAL_SUGGESTIONS: Suggestion[] = [
-  { label: "最近记录", prompt: "最近都发生了什么？" },
-  { label: "体重变化", prompt: "它的体重变化如何？" },
-  { label: "健康观察", prompt: "之前发生过哪些健康问题？" },
+  { label: "Recent moments", prompt: "What has happened lately?" },
+  { label: "Weight trend", prompt: "How has their weight changed?" },
+  { label: "Health history", prompt: "What health issues have come up before?" },
 ];
 
 export function StudioWorkspace({
   life,
   timeline,
+  weightUnit = "kg",
 }: {
   life: LifeDetail;
   timeline: LifeTimeline | null;
+  weightUnit?: WeightUnitPreference;
 }) {
   const router = useRouter();
   const objectUrls = useRef<string[]>([]);
@@ -121,10 +149,10 @@ export function StudioWorkspace({
       id: "welcome",
       role: "assistant",
       text: [
-        `我在。${name ? `关于${name}的` : ""}今天，想记点什么？`,
+        `I'm here. ${name ? `What would you like to note about ${name} today?` : "What would you like to note today?"}`,
         openConditions.length > 0
-          ? `我注意到 ${openConditions.map((item) => item.condition).join("、")} 还在观察中，恢复的时候告诉我。`
-          : "也可以问我它的过去，比如「它第一次去公园是什么时候」。",
+          ? `I can see ${openConditions.map((item) => item.condition).join(", ")} is still being watched — tell me when it has recovered.`
+          : "You can also ask about their past, like “when did they first go to the park?”.",
       ].join(" "),
     },
   ]);
@@ -148,6 +176,41 @@ export function StudioWorkspace({
     };
   }, []);
 
+  // 刷新后恢复：服务端还留着上次解析结果，主人可以接着逐条确认
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await apiFetch(`/api/lives/${petId}/studio/pending`);
+        if (!response.ok) return;
+        const json = (await response.json()) as PendingResponse;
+        if (cancelled || !json.pending) return;
+        const pending = json.pending;
+        setPreview((current) =>
+          current ?? {
+            inputId: pending.inputId,
+            rawText: pending.rawText,
+            summary: pending.summary,
+            items: pending.items,
+            questions: pending.questions,
+            safetyFlags: pending.safetyFlags,
+            decisions: Object.fromEntries(
+              pending.items.map((item) => [item.id, "accept" as Decision]),
+            ),
+            restored: true,
+            confirming: false,
+            error: null,
+          },
+        );
+      } catch {
+        // 恢复失败不影响新的输入
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [petId]);
+
   const history = useMemo(
     () =>
       messages
@@ -163,11 +226,11 @@ export function StudioWorkspace({
   async function send(rawText: string, options: { appendUser?: boolean } = {}) {
     if (pending) return;
     if (preview) {
-      setError("先确认或取消上面这次的更新，再继续记录。");
+      setError("Confirm or cancel the update above before recording something new.");
       return;
     }
 
-    const text = rawText.trim() || (attachments.length > 0 ? "我刚上传了一张照片。" : "");
+    const text = rawText.trim() || (attachments.length > 0 ? "I just uploaded a photo." : "");
     if (!text) return;
 
     const sentAttachments = attachments;
@@ -203,7 +266,7 @@ export function StudioWorkspace({
       });
       const json = (await response.json()) as StudioResponse;
       if (!response.ok || !json.ok) {
-        throw new Error(json.error || "AI 暂时没有理解这段内容");
+        throw new Error(json.error || "The AI couldn't understand this yet");
       }
 
       setMessages((current) => [
@@ -211,18 +274,22 @@ export function StudioWorkspace({
         {
           id: crypto.randomUUID(),
           role: "assistant",
-          text: json.reply ?? "我记下了。",
+          text: json.reply ?? "I've noted that.",
           answer: json.intent === "query" ? json.answer : undefined,
         },
       ]);
 
       if (json.intent === "update" && json.inputId && (json.items?.length ?? 0) > 0) {
+        const items = json.items ?? [];
         setPreview({
           inputId: json.inputId,
+          rawText: text,
           summary: json.summary ?? null,
-          items: json.items ?? [],
+          items,
           questions: json.questions ?? [],
           safetyFlags: json.safety_flags ?? [],
+          decisions: Object.fromEntries(items.map((item) => [item.id, "accept" as Decision])),
+          restored: false,
           confirming: false,
           error: null,
         });
@@ -231,8 +298,8 @@ export function StudioWorkspace({
       setSuggestions(json.suggestions ?? []);
       setAttachments([]);
     } catch (err) {
-      const message = err instanceof Error ? err.message : "AI 暂时没有理解这段内容";
-      setError(`${message}。你写的内容已经保留，可以重试。`);
+      const message = err instanceof Error ? err.message : "The AI couldn't understand this yet";
+      setError(`${message}. Your text is saved, so you can try again.`);
       setFailed({ text, attachments: sentAttachments });
       if (options.appendUser === false) setComposer(text);
     } finally {
@@ -251,11 +318,11 @@ export function StudioWorkspace({
     for (const file of files) {
       const rule = ACCEPTED_MEDIA[file.type];
       if (!rule) {
-        setError("目前支持 JPG、PNG、WebP 照片，以及 MP4、MOV、WebM 视频。");
+        setError("Supported formats: JPG, PNG, WebP photos and MP4, MOV, WebM videos.");
         continue;
       }
       if (file.size > rule.maxSize) {
-        setError(rule.kind === "video" ? "视频请控制在 50MB 以内。" : "照片请控制在 8MB 以内。");
+        setError(rule.kind === "video" ? "Videos must be under 50MB." : "Photos must be under 8MB.");
         continue;
       }
 
@@ -277,7 +344,7 @@ export function StudioWorkspace({
           warning?: string;
         };
         if (!response.ok || !json.ok || !json.media) {
-          throw new Error(json.error || "上传失败");
+          throw new Error(json.error || "Upload failed");
         }
 
         setAttachments((current) => [
@@ -305,7 +372,7 @@ export function StudioWorkspace({
           setError(json.warning);
         }
       } catch (err) {
-        setError(err instanceof Error ? err.message : "上传失败");
+        setError(err instanceof Error ? err.message : "Upload failed");
       }
     }
 
@@ -314,40 +381,73 @@ export function StudioWorkspace({
 
   async function confirmUpdate() {
     if (!preview || preview.confirming) return;
+
+    const accepted = preview.items.filter(
+      (item) => (preview.decisions[item.id] ?? "accept") === "accept",
+    );
+    const skippedItemIds = preview.items
+      .filter((item) => preview.decisions[item.id] === "skip")
+      .map((item) => item.id);
+    const rejectedItemIds = preview.items
+      .filter((item) => preview.decisions[item.id] === "reject")
+      .map((item) => item.id);
+
+    if (accepted.length === 0 && skippedItemIds.length === 0) {
+      setPreview((current) =>
+        current
+          ? { ...current, error: "Choose at least one detail to save, or keep them for later." }
+          : current,
+      );
+      return;
+    }
+
     setPreview((current) => (current ? { ...current, confirming: true, error: null } : current));
 
     try {
       const response = await apiFetch(`/api/lives/${petId}/studio/confirm`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ inputId: preview.inputId, items: preview.items }),
+        body: JSON.stringify({
+          inputId: preview.inputId,
+          items: accepted,
+          skippedItemIds,
+          rejectedItemIds,
+        }),
       });
       const json = (await response.json()) as ConfirmResponse;
       if (!response.ok || !json.ok) {
-        throw new Error(json.error || "保存失败，请稍后再试");
+        throw new Error(json.error || "Couldn't save. Please try again.");
       }
 
       const receipts: string[] = [];
       if (json.state?.weight) {
         const delta = json.state.deltaKg;
         receipts.push(
-          `当前体重 ${json.state.weight.value} ${json.state.weight.unit}${
+          `Current weight ${formatWeightFromKg(Number(json.state.weight.value), weightUnit)}${
             typeof delta === "number"
-              ? `（比上次${delta >= 0 ? "增加" : "减少"} ${Math.abs(delta)} kg）`
+              ? ` (${delta >= 0 ? "up" : "down"} ${formatWeightFromKg(Math.abs(delta), weightUnit)} from last time)`
               : ""
           }`,
         );
       }
-      if (json.eventCount) receipts.push(`新增 ${json.eventCount} 条生命记忆`);
-      if (json.resolvedCount) receipts.push(`关闭 ${json.resolvedCount} 条健康观察`);
-      if (json.version) receipts.push(`生成生命版本 V${json.version}`);
+      if (json.eventCount) receipts.push(`Added ${json.eventCount} life ${json.eventCount === 1 ? "memory" : "memories"}`);
+      if (json.resolvedCount) receipts.push(`Closed ${json.resolvedCount} health ${json.resolvedCount === 1 ? "observation" : "observations"}`);
+      if (json.version) receipts.push(`Created life version V${json.version}`);
+      if (json.skipped) {
+        receipts.push(
+          `Kept ${json.skipped} ${json.skipped === 1 ? "detail" : "details"} for later — nothing saved from ${json.skipped === 1 ? "it" : "them"} yet`,
+        );
+      }
+      if (json.rejected) {
+        receipts.push(`Left out ${json.rejected} ${json.rejected === 1 ? "detail" : "details"} you didn't confirm`);
+      }
 
       setMessages((current) => [
         ...current,
         {
           id: crypto.randomUUID(),
           role: "assistant",
-          text: "已经记下了，谢谢你告诉我。",
+          text: json.written ? "Noted — thank you for telling me." : "I've kept that for later.",
           receipts: receipts.length > 0 ? receipts : undefined,
         },
       ]);
@@ -355,16 +455,28 @@ export function StudioWorkspace({
       setSuggestions([]);
       router.refresh();
     } catch (err) {
-      const message = err instanceof Error ? err.message : "保存失败，请稍后再试";
+      const message = err instanceof Error ? err.message : "Couldn't save. Please try again.";
       setPreview((current) => (current ? { ...current, confirming: false, error: message } : current));
     }
+  }
+
+  function decide(id: string, action: Decision) {
+    setPreview((current) =>
+      current
+        ? { ...current, decisions: { ...current.decisions, [id]: action }, error: null }
+        : current,
+    );
   }
 
   function cancelPreview() {
     setPreview(null);
     setMessages((current) => [
       ...current,
-      { id: crypto.randomUUID(), role: "assistant", text: "那先不记，等你想好再告诉我。" },
+      {
+        id: crypto.randomUUID(),
+        role: "assistant",
+        text: "Let's leave it for now — it stays here, so you can finish it whenever you come back.",
+      },
     ]);
   }
 
@@ -389,13 +501,13 @@ export function StudioWorkspace({
           href={`/life/${petId}`}
           className="inline-flex items-center gap-1.5 text-xs text-muted transition hover:text-ink"
         >
-          <ArrowLeft className="size-3.5" /> 回到它的主页
+          <ArrowLeft className="size-3.5" /> Back to their page
         </Link>
         <Link
           href={`/life/${petId}/memories`}
           className="inline-flex items-center gap-1.5 text-xs text-muted transition hover:text-ink"
         >
-          <History className="size-3.5" /> 生命时间线
+          <History className="size-3.5" /> Life timeline
         </Link>
       </div>
 
@@ -406,7 +518,7 @@ export function StudioWorkspace({
               <video src={cover.url} muted playsInline preload="metadata" className="size-full object-cover" />
             ) : (
               // eslint-disable-next-line @next/next/no-img-element
-              <img src={cover.url} alt={name ?? "宠物照片"} className="size-full object-cover" />
+              <img src={cover.url} alt={name ?? "Pet photo"} className="size-full object-cover" />
             )
           ) : (
             <span className="flex size-full items-center justify-center font-display text-2xl text-accent/60">
@@ -416,16 +528,18 @@ export function StudioWorkspace({
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-[11px] uppercase tracking-[0.22em] text-accent">Life Studio</p>
-          <h1 className="truncate font-display text-2xl text-ink">{name ?? "未命名"}</h1>
+          <h1 className="truncate font-display text-2xl text-ink">{name ?? "Unnamed"}</h1>
           <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted">
             <span>
-              体重{" "}
-              {life.weight ? `${Number(life.weight.value)} ${life.weight.unit}` : "还没有记录"}
+              Weight{" "}
+              {life.weight
+                ? formatWeightFromKg(Number(life.weight.value), weightUnit)
+                : "not recorded yet"}
             </span>
             {openConditions.length > 0 ? (
-              <span className="text-accent-deep">观察中 {openConditions.length} 项</span>
+              <span className="text-accent-deep">{openConditions.length} being watched</span>
             ) : null}
-            {version ? <span>生命版本 V{version}</span> : null}
+            {version ? <span>Life version V{version}</span> : null}
           </div>
         </div>
       </header>
@@ -443,7 +557,7 @@ export function StudioWorkspace({
                           <video src={item.previewUrl} muted className="size-full object-cover" />
                         ) : (
                           // eslint-disable-next-line @next/next/no-img-element
-                          <img src={item.previewUrl} alt="刚上传的照片" className="size-full object-cover" />
+                          <img src={item.previewUrl} alt="Just uploaded" className="size-full object-cover" />
                         )}
                       </div>
                     ))}
@@ -459,7 +573,7 @@ export function StudioWorkspace({
               <span className="mt-1.5 size-1.5 shrink-0 rounded-full bg-accent" />
               <div className="min-w-0 flex-1">
                 {message.tone === "insight" ? (
-                  <p className="text-[11px] uppercase tracking-[0.2em] text-muted">它看起来</p>
+                  <p className="text-[11px] uppercase tracking-[0.2em] text-muted">What I see</p>
                 ) : null}
                 <p className="mt-1 font-display text-[19px] leading-8 text-ink">{message.text}</p>
 
@@ -483,7 +597,7 @@ export function StudioWorkspace({
         {pending ? (
           <div className="flex items-center gap-2.5 text-sm text-muted">
             <Loader2 className="size-4 animate-spin" />
-            正在理解你说的…
+            Understanding what you said…
           </div>
         ) : null}
 
@@ -496,7 +610,7 @@ export function StudioWorkspace({
                 onClick={() => void send(failed.text, { appendUser: false })}
                 className="mt-2 inline-flex items-center gap-1.5 text-xs font-medium underline decoration-accent/40 underline-offset-4"
               >
-                <RotateCcw className="size-3.5" /> 重新理解
+                <RotateCcw className="size-3.5" /> Try again
               </button>
             ) : null}
           </div>
@@ -508,6 +622,7 @@ export function StudioWorkspace({
             openConditions={openConditions}
             onChange={updateItem}
             onRemove={removeItem}
+            onDecision={decide}
             onConfirm={() => void confirmUpdate()}
             onCancel={cancelPreview}
           />
@@ -515,7 +630,7 @@ export function StudioWorkspace({
 
         {suggestions.length > 0 && !preview ? (
           <div className="rounded-2xl border border-line/70 bg-surface/70 px-4 py-3.5">
-            <p className="text-xs text-muted">还可以告诉我…</p>
+            <p className="text-xs text-muted">You can also tell me…</p>
             <div className="mt-2.5 flex flex-wrap items-center gap-2">
               {suggestions.map((suggestion) => (
                 <button
@@ -533,7 +648,7 @@ export function StudioWorkspace({
                 onClick={() => setSuggestions([])}
                 className="rounded-full px-3 py-1.5 text-xs text-muted transition hover:text-ink"
               >
-                以后再说
+                Not now
               </button>
             </div>
           </div>
@@ -553,7 +668,7 @@ export function StudioWorkspace({
                       <video src={item.previewUrl} muted className="size-full object-cover" />
                     ) : (
                       // eslint-disable-next-line @next/next/no-img-element
-                      <img src={item.previewUrl} alt="待发送的照片" className="size-full object-cover" />
+                      <img src={item.previewUrl} alt="Photo to send" className="size-full object-cover" />
                     )}
                   </div>
                   <button
@@ -562,7 +677,7 @@ export function StudioWorkspace({
                       setAttachments((current) => current.filter((entry) => entry.id !== item.id))
                     }
                     className="absolute -right-1.5 -top-1.5 rounded-full bg-ink/80 p-0.5 text-white"
-                    aria-label="移除这张照片"
+                    aria-label="Remove this photo"
                   >
                     <X className="size-3" />
                   </button>
@@ -572,7 +687,7 @@ export function StudioWorkspace({
           ) : null}
 
           {preview ? (
-            <p className="mb-2 text-[11px] text-muted">先确认或取消上面这次的更新，再继续记录。</p>
+            <p className="mb-2 text-[11px] text-muted">Confirm or cancel the update above before recording something new.</p>
           ) : null}
 
           <form
@@ -594,8 +709,8 @@ export function StudioWorkspace({
               rows={2}
               placeholder={
                 preview
-                  ? "先确认上面这次的更新…"
-                  : "记下它的今天，或者问我它的过去…"
+                  ? "Confirm the update above first…"
+                  : "Note their day, or ask about their past…"
               }
               disabled={pending || Boolean(preview)}
               className="max-h-40 w-full resize-none bg-transparent px-2 py-1 text-[15px] leading-7 text-ink outline-none placeholder:text-muted/60 disabled:opacity-60"
@@ -620,9 +735,9 @@ export function StudioWorkspace({
                   className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-2 text-xs text-muted transition hover:bg-accent-soft/60 hover:text-ink disabled:opacity-40"
                 >
                   {uploading ? <Loader2 className="size-4 animate-spin" /> : <ImagePlus className="size-4" />}
-                  {uploading ? "上传中" : "照片 / 视频"}
+                  {uploading ? "Uploading" : "Photos / videos"}
                 </button>
-                <span className="text-[11px] text-muted/70">照片 ≤8MB · 视频 ≤50MB</span>
+                <span className="text-[11px] text-muted/70">Photos ≤8MB · Videos ≤50MB</span>
               </div>
 
               <button
@@ -635,13 +750,13 @@ export function StudioWorkspace({
                 className="inline-flex items-center gap-1.5 rounded-full bg-accent px-4 py-2 text-sm font-medium text-white transition hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {pending ? <Loader2 className="size-4 animate-spin" /> : <Send className="size-4" />}
-                发送
+                Send
               </button>
             </div>
           </form>
 
           <p className="mt-2 text-center text-[11px] text-muted/80">
-            Everpaw 只记录你的描述，健康相关内容不构成诊断或用药建议。
+            Everpaw records what you describe. Health-related content is not a diagnosis or medical advice.
           </p>
         </div>
       </div>
@@ -653,7 +768,7 @@ function MemoryCard({ answer }: { answer: MemoryAnswer }) {
   return (
     <div className="mt-3 rounded-2xl border border-line/80 bg-surface px-4 py-3.5">
       <p className="text-[11px] uppercase tracking-[0.2em] text-muted">
-        {answer.found ? "来自真实记录" : "没有找到"}
+        {answer.found ? "From real records" : "Nothing found"}
       </p>
       <p className="mt-2 text-sm leading-7 text-ink-soft">{answer.answer}</p>
 
@@ -669,7 +784,7 @@ function MemoryCard({ answer }: { answer: MemoryAnswer }) {
       ) : null}
 
       {answer.follow_up ? (
-        <p className="mt-3 text-xs text-muted">还可以：{answer.follow_up}</p>
+        <p className="mt-3 text-xs text-muted">You could also: {answer.follow_up}</p>
       ) : null}
     </div>
   );
@@ -680,6 +795,7 @@ function UpdatePreview({
   openConditions,
   onChange,
   onRemove,
+  onDecision,
   onConfirm,
   onCancel,
 }: {
@@ -687,21 +803,39 @@ function UpdatePreview({
   openConditions: OpenCondition[];
   onChange: (item: LifeUpdateItem) => void;
   onRemove: (id: string) => void;
+  onDecision: (id: string, action: Decision) => void;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   const [editing, setEditing] = useState(false);
+  const accepted = preview.items.filter(
+    (item) => (preview.decisions[item.id] ?? "accept") === "accept",
+  ).length;
+  const skipped = preview.items.filter((item) => preview.decisions[item.id] === "skip").length;
+  const rejected = preview.items.filter((item) => preview.decisions[item.id] === "reject").length;
 
   return (
     <section className="rounded-[24px] border border-accent/25 bg-surface px-5 py-5 sm:px-6">
       <div className="flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2 text-[11px] uppercase tracking-[0.2em] text-accent">
-            <Sparkles className="size-3.5" /> 我理解到的
+            <Sparkles className="size-3.5" /> What I understood
           </div>
           <p className="mt-2 font-display text-xl leading-8 text-ink">
-            {preview.summary ?? "这次要记下这些"}
+            {preview.summary ?? "Here's what to save"}
           </p>
+          {preview.restored ? (
+            <div className="mt-2">
+              <p className="text-[11px] leading-5 text-muted">
+                Picked up from where you left off. Nothing has been saved yet.
+              </p>
+              {preview.rawText ? (
+                <p className="mt-1.5 rounded-xl bg-background/70 px-3 py-2 text-xs leading-6 text-ink-soft">
+                  You said: “{preview.rawText}”
+                </p>
+              ) : null}
+            </div>
+          ) : null}
         </div>
         <button
           type="button"
@@ -709,46 +843,86 @@ function UpdatePreview({
           className="inline-flex shrink-0 items-center gap-1.5 text-xs text-muted transition hover:text-ink"
         >
           {editing ? <Check className="size-3.5" /> : <Pencil className="size-3.5" />}
-          {editing ? "完成" : "修改"}
+          {editing ? "Done" : "Edit"}
         </button>
       </div>
 
       <ul className="mt-4 space-y-2.5">
-        {preview.items.map((item) => (
-          <li key={item.id} className="rounded-2xl border border-line/70 bg-background/60 px-4 py-3">
-            <div className="flex items-start justify-between gap-3">
-              <ItemBody
-                item={item}
-                editing={editing}
-                openConditions={openConditions}
-                onChange={onChange}
-              />
-              {editing ? (
-                <button
-                  type="button"
-                  onClick={() => onRemove(item.id)}
-                  className="shrink-0 rounded-full p-1 text-muted transition hover:bg-accent-soft hover:text-accent-deep"
-                  aria-label="去掉这一条"
-                >
-                  <X className="size-3.5" />
-                </button>
-              ) : null}
-            </div>
-          </li>
-        ))}
+        {preview.items.map((item) => {
+          const decision = preview.decisions[item.id] ?? "accept";
+          return (
+            <li
+              key={item.id}
+              className={`rounded-2xl border px-4 py-3 transition ${
+                decision === "accept"
+                  ? "border-line/70 bg-background/60"
+                  : decision === "skip"
+                    ? "border-line/60 bg-background/30 opacity-80"
+                    : "border-line/40 bg-background/20 opacity-55"
+              }`}
+            >
+              <div className="flex items-start justify-between gap-3">
+                <ItemBody
+                  item={item}
+                  editing={editing}
+                  openConditions={openConditions}
+                  onChange={onChange}
+                />
+                {editing ? (
+                  <button
+                    type="button"
+                    onClick={() => onRemove(item.id)}
+                    className="shrink-0 rounded-full p-1 text-muted transition hover:bg-accent-soft hover:text-accent-deep"
+                    aria-label="Remove this item"
+                  >
+                    <X className="size-3.5" />
+                  </button>
+                ) : null}
+              </div>
+
+              <div className="mt-2 flex flex-wrap items-center gap-2 border-t border-line/50 pt-2 text-[11px]">
+                {(
+                  [
+                    ["accept", "Accept"],
+                    ["skip", "Keep for later"],
+                    ["reject", "Don't save"],
+                  ] as Array<[Decision, string]>
+                ).map(([action, label]) => (
+                  <button
+                    key={action}
+                    type="button"
+                    onClick={() => onDecision(item.id, action)}
+                    aria-pressed={decision === action}
+                    className={`rounded-full px-2.5 py-1 transition ${
+                      decision === action
+                        ? action === "accept"
+                          ? "bg-accent text-white"
+                          : action === "skip"
+                            ? "bg-accent-soft text-accent-deep"
+                            : "bg-line/60 text-ink-soft"
+                        : "border border-line text-muted hover:border-accent/45 hover:text-ink"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </li>
+          );
+        })}
       </ul>
 
       {preview.questions.length > 0 ? (
         <div className="mt-3 rounded-2xl bg-accent-soft/50 px-4 py-3 text-xs leading-6 text-accent-deep">
           {preview.questions.map((question) => (
-            <p key={question}>需要你确认：{question}</p>
+            <p key={question}>Needs your confirmation: {question}</p>
           ))}
         </div>
       ) : null}
 
       {preview.safetyFlags.length > 0 ? (
         <p className="mt-3 rounded-2xl bg-leaf-soft px-4 py-3 text-xs leading-6 text-leaf">
-          {preview.safetyFlags.join("；")} 如果情况持续或加重，请及时咨询兽医。Everpaw 只做记录，不做诊断。
+          {preview.safetyFlags.join("; ")} If this continues or gets worse, please talk to a vet. Everpaw records; it never diagnoses.
         </p>
       ) : null}
 
@@ -760,11 +934,15 @@ function UpdatePreview({
         <button
           type="button"
           onClick={onConfirm}
-          disabled={preview.confirming || preview.items.length === 0}
+          disabled={preview.confirming || (accepted === 0 && skipped === 0)}
           className="inline-flex items-center gap-2 rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-deep disabled:cursor-not-allowed disabled:opacity-45"
         >
           {preview.confirming ? <Loader2 className="size-4 animate-spin" /> : <Check className="size-4" />}
-          {preview.confirming ? "正在保存…" : "确认更新"}
+          {preview.confirming
+            ? "Saving…"
+            : accepted > 0
+              ? `Confirm ${accepted} ${accepted === 1 ? "detail" : "details"}`
+              : "Keep for later"}
         </button>
         <button
           type="button"
@@ -772,9 +950,14 @@ function UpdatePreview({
           disabled={preview.confirming}
           className="text-xs text-muted underline decoration-line underline-offset-4 transition hover:text-ink disabled:opacity-50"
         >
-          取消
+          Not now
         </button>
       </div>
+
+      <p className="mt-2.5 text-[11px] leading-5 text-muted">
+        {accepted} to save · {skipped} kept for later · {rejected} left out. Only accepted details
+        are saved to this life.
+      </p>
     </section>
   );
 }
@@ -806,7 +989,7 @@ function ItemBody({
     case "weight":
       return (
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-muted">体重</p>
+          <p className="text-[11px] text-muted">Weight</p>
           <div className="mt-1 flex gap-2">
             <input
               type="number"
@@ -829,25 +1012,24 @@ function ItemBody({
               className="mt-0 w-24 rounded-lg border border-line bg-background px-2 py-1.5 text-sm text-ink outline-none focus:border-accent/60"
             >
               <option value="kg">kg</option>
-              <option value="斤">斤</option>
               <option value="lb">lb</option>
               <option value="g">g</option>
             </select>
           </div>
-          {item.note ? <p className="mt-1 text-[11px] text-muted">原话：{item.note}</p> : null}
+          {item.note ? <p className="mt-1 text-[11px] text-muted">Original: {item.note}</p> : null}
         </div>
       );
 
     case "health_observation":
       return (
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-muted">健康观察</p>
+          <p className="text-[11px] text-muted">Health observation</p>
           <input
             value={item.body_part ?? ""}
             onChange={(event) =>
               onChange({ ...item, body_part: event.target.value || null } as LifeUpdateItem)
             }
-            placeholder="部位（可以留空）"
+            placeholder="Body part (optional)"
             className={inputClass}
           />
           <textarea
@@ -858,7 +1040,7 @@ function ItemBody({
             rows={2}
             className={inputClass}
           />
-          <p className="mt-1 text-[11px] text-muted">只做记录，不做诊断。恢复时告诉我，我会关闭这条观察。</p>
+          <p className="mt-1 text-[11px] text-muted">A record only, never a diagnosis. Tell me when it recovers and I&apos;ll close this observation.</p>
         </div>
       );
 
@@ -866,9 +1048,9 @@ function ItemBody({
       const target = openConditions.find((condition) => condition.id === item.target_condition_id);
       return (
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-muted">健康恢复</p>
+          <p className="text-[11px] text-muted">Recovery</p>
           <p className="mt-1 text-xs text-ink-soft">
-            对应观察：{target ? `${target.condition}${target.body_part ? `（${target.body_part}）` : ""}` : "未匹配"}
+            Matching observation: {target ? `${target.condition}${target.body_part ? ` (${target.body_part})` : ""}` : "not matched"}
           </p>
           <textarea
             value={item.description}
@@ -885,7 +1067,7 @@ function ItemBody({
     case "event":
       return (
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-muted">生活记忆</p>
+          <p className="text-[11px] text-muted">Life moment</p>
           <select
             value={item.event_type}
             onChange={(event) =>
@@ -893,13 +1075,13 @@ function ItemBody({
             }
             className={inputClass}
           >
-            <option value="daily">日常</option>
-            <option value="outing">外出</option>
-            <option value="travel">旅行</option>
-            <option value="growth">成长</option>
-            <option value="anniversary">纪念日</option>
-            <option value="health_event">健康事件</option>
-            <option value="other">其他</option>
+            <option value="daily">Daily life</option>
+            <option value="outing">Outing</option>
+            <option value="travel">Travel</option>
+            <option value="growth">Growing up</option>
+            <option value="anniversary">Anniversary</option>
+            <option value="health_event">Health event</option>
+            <option value="other">Other</option>
           </select>
           <textarea
             value={item.description}
@@ -920,7 +1102,7 @@ function ItemBody({
                 } as LifeUpdateItem)
               }
             />
-            允许出现在公开时间线
+            Allow this in the public timeline
           </label>
         </div>
       );
@@ -928,7 +1110,7 @@ function ItemBody({
     case "behavior":
       return (
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-muted">行为观察</p>
+          <p className="text-[11px] text-muted">Behavior</p>
           <textarea
             value={item.description}
             onChange={(event) =>
@@ -943,7 +1125,7 @@ function ItemBody({
     case "preference":
       return (
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-muted">喜好</p>
+          <p className="text-[11px] text-muted">Likes</p>
           <select
             value={item.category}
             onChange={(event) =>
@@ -951,11 +1133,11 @@ function ItemBody({
             }
             className={inputClass}
           >
-            <option value="food">食物</option>
-            <option value="toy">玩具</option>
-            <option value="activity">活动</option>
-            <option value="place">地方</option>
-            <option value="other">其他</option>
+            <option value="food">Food</option>
+            <option value="toy">Toy</option>
+            <option value="activity">Activity</option>
+            <option value="place">Place</option>
+            <option value="other">Other</option>
           </select>
           <input
             value={item.description}
@@ -970,7 +1152,7 @@ function ItemBody({
     case "identity":
       return (
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-muted">档案修正</p>
+          <p className="text-[11px] text-muted">Profile correction</p>
           <label className="mt-1 block text-xs text-muted">{identityLabel(item.field)}</label>
           <input
             value={item.value == null ? "" : String(item.value)}
@@ -985,7 +1167,7 @@ function ItemBody({
     case "appearance":
       return (
         <div className="min-w-0 flex-1">
-          <p className="text-[11px] text-muted">外貌更新</p>
+          <p className="text-[11px] text-muted">Appearance update</p>
           <textarea
             value={item.summary ?? ""}
             onChange={(event) =>
@@ -995,17 +1177,17 @@ function ItemBody({
             className={inputClass}
           />
           <input
-            value={item.colors.join("、")}
+            value={item.colors.join(", ")}
             onChange={(event) =>
               onChange({
                 ...item,
                 colors: event.target.value
-                  .split(/[、,，]/)
+                  .split(/[,，、]/)
                   .map((color) => color.trim())
                   .filter(Boolean),
               } as LifeUpdateItem)
             }
-            placeholder="毛色，用顿号分隔"
+            placeholder="Coat colors, comma separated"
             className={inputClass}
           />
         </div>
@@ -1015,13 +1197,13 @@ function ItemBody({
 
 function identityLabel(field: string) {
   const labels: Record<string, string> = {
-    name: "名字",
-    species: "宠物类型",
-    breed: "品种",
-    gender: "性别",
-    birthday: "出生日期",
-    estimated_age_years: "年龄",
-    base_appearance: "基础外貌",
+    name: "Name",
+    species: "Species",
+    breed: "Breed",
+    gender: "Gender",
+    birthday: "Birthday",
+    estimated_age_years: "Age",
+    base_appearance: "Base appearance",
   };
   return labels[field] ?? field;
 }
@@ -1029,33 +1211,33 @@ function identityLabel(field: string) {
 function itemLabel(item: LifeUpdateItem) {
   switch (item.kind) {
     case "weight":
-      return "体重";
+      return "Weight";
     case "health_observation":
-      return "健康观察";
+      return "Health observation";
     case "health_recovered":
-      return "健康恢复";
+      return "Recovery";
     case "event":
-      return "生活记忆";
+      return "Life moment";
     case "behavior":
-      return "行为观察";
+      return "Behavior";
     case "preference":
-      return "喜好";
+      return "Likes";
     case "identity":
-      return "档案修正";
+      return "Profile correction";
     case "appearance":
-      return "外貌更新";
+      return "Appearance update";
   }
 }
 
 function itemText(item: LifeUpdateItem, openConditions: OpenCondition[]) {
   switch (item.kind) {
     case "weight":
-      return `${item.value} ${item.unit}（新增一次测量）${item.note ? ` · ${item.note}` : ""}`;
+      return `${item.value} ${item.unit} (a new measurement)${item.note ? ` · ${item.note}` : ""}`;
     case "health_observation":
       return [item.body_part, item.description].filter(Boolean).join(" · ");
     case "health_recovered": {
       const target = openConditions.find((condition) => condition.id === item.target_condition_id);
-      return `${item.description}${target ? `（关闭「${target.condition}」）` : ""}`;
+      return `${item.description}${target ? ` (closing “${target.condition}”)` : ""}`;
     }
     case "event":
       return item.description;
@@ -1064,8 +1246,8 @@ function itemText(item: LifeUpdateItem, openConditions: OpenCondition[]) {
     case "preference":
       return item.description;
     case "identity":
-      return `更新${identityLabel(item.field)}为 ${item.value ?? "未知"}`;
+      return `Update ${identityLabel(item.field)} to ${item.value ?? "unknown"}`;
     case "appearance":
-      return [item.summary, item.colors.join("、")].filter(Boolean).join(" · ") || "外貌特征更新";
+      return [item.summary, item.colors.join(", ")].filter(Boolean).join(" · ") || "Appearance update";
   }
 }

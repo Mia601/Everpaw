@@ -4,24 +4,25 @@ import { notFound } from "next/navigation";
 import type { LifeTimeline, TimelineEntry } from "@everpaw/shared/types/life";
 import { formatDate } from "@everpaw/shared/lib/utils";
 
+import { MemoryCard } from "@/components/life/memory-card";
 import { apiGet } from "@/lib/api-server";
 
-export const metadata = { title: "生命时间线" };
+export const metadata = { title: "Life Timeline" };
 
 const SNAPSHOT_REASON: Record<string, string> = {
-  initial_creation: "初始档案",
-  weight: "体重变化",
-  identity: "档案修正",
-  appearance: "外貌更新",
-  health_recovered: "健康恢复",
-  life_update: "生命更新",
+  initial_creation: "Initial profile",
+  weight: "Weight change",
+  identity: "Profile correction",
+  appearance: "Appearance update",
+  health_recovered: "Recovery",
+  life_update: "Life update",
 };
 
 function groupEntries(entries: TimelineEntry[]) {
-  const formatter = new Intl.DateTimeFormat("zh-CN", {
+  const formatter = new Intl.DateTimeFormat("en-US", {
     year: "numeric",
     month: "long",
-    timeZone: "Asia/Shanghai",
+    timeZone: "UTC",
   });
   const groups = new Map<string, TimelineEntry[]>();
   for (const entry of entries) {
@@ -32,11 +33,11 @@ function groupEntries(entries: TimelineEntry[]) {
 }
 
 function reasonLabel(reason: string | null) {
-  if (!reason) return "生命更新";
+  if (!reason) return "Life update";
   return reason
     .split("+")
     .map((part) => SNAPSHOT_REASON[part] ?? part)
-    .join("、");
+    .join(" · ");
 }
 
 export default async function MemoriesPage({
@@ -59,14 +60,14 @@ export default async function MemoriesPage({
           href={`/life/${id}`}
           className="text-xs text-muted underline decoration-line underline-offset-4 transition hover:text-ink"
         >
-          回到它的主页
+          Back to their page
         </Link>
         {timeline.isOwner ? (
           <Link
             href={`/life/${id}/studio`}
             className="rounded-full bg-accent px-4 py-2 text-xs font-medium text-white transition hover:bg-accent-deep"
           >
-            继续记录
+            Keep recording
           </Link>
         ) : null}
       </div>
@@ -74,20 +75,20 @@ export default async function MemoriesPage({
       <header className="mt-6">
         <p className="text-[11px] uppercase tracking-[0.28em] text-accent">Life Memories</p>
         <h1 className="mt-3 font-display text-4xl text-ink">
-          {timeline.pet.name ?? "它"}的生命时间线
+          {timeline.pet.name ? `${timeline.pet.name}'s timeline` : "Their timeline"}
         </h1>
         <p className="mt-3 text-sm leading-7 text-muted">
           {timeline.isOwner
-            ? "发生过的事情不会因为状态改变而消失。健康类记录只有你能看到。"
-            : "这里展示的是主人愿意公开的生活片段。"}
+            ? "What happened never disappears when the state changes. Health records stay visible only to you."
+            : "These are the moments their owner chose to share."}
         </p>
       </header>
 
       {groups.length === 0 ? (
         <div className="mt-12 rounded-[28px] border border-dashed border-line bg-surface/60 px-6 py-16 text-center">
-          <p className="font-display text-2xl text-ink">时间线还很安静</p>
+          <p className="font-display text-2xl text-ink">The timeline is still quiet</p>
           <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-muted">
-            去 Life Studio 说一句「今天……」就可以留下第一段记忆。
+            Open Life Studio and say &ldquo;today&hellip;&rdquo; to leave the first memory.
           </p>
         </div>
       ) : (
@@ -107,44 +108,63 @@ export default async function MemoriesPage({
                             : "bg-accent"
                       }`}
                     />
-                    <div className="rounded-2xl border border-line/80 bg-surface px-5 py-4">
-                      <div className="flex flex-wrap items-center justify-between gap-2">
-                        <p className="text-[11px] uppercase tracking-[0.18em] text-muted">
-                          {entry.title}
-                        </p>
-                        <span className="text-[11px] text-muted/80">
-                          {formatDate(entry.occurred_at, true)}
-                        </span>
-                      </div>
+                    <div className={entry.kind === "event" ? "" : "rounded-2xl border border-line/80 bg-surface px-5 py-4"}>
+                      {entry.kind === "event" ? (
+                        <MemoryCard
+                          petId={id}
+                          canManage={timeline.isOwner}
+                          memory={{
+                            id: entry.id.replace("event:", ""),
+                            title: entry.title,
+                            description: entry.detail,
+                            occurredAt: entry.occurred_at,
+                            visibility: entry.visibility,
+                            isFeatured: Boolean(entry.is_featured),
+                            sourceText: entry.source_text ?? null,
+                            dateLabel: formatDate(entry.occurred_at, true),
+                          }}
+                        />
+                      ) : (
+                        <>
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <p className="text-[11px] uppercase tracking-[0.18em] text-muted">
+                              {entry.title}
+                            </p>
+                            <span className="text-[11px] text-muted/80">
+                              {formatDate(entry.occurred_at, true)}
+                            </span>
+                          </div>
 
-                      {entry.detail ? (
-                        <p className="mt-2 text-sm leading-7 text-ink-soft">{entry.detail}</p>
-                      ) : null}
+                          {entry.detail ? (
+                            <p className="mt-2 text-sm leading-7 text-ink-soft">{entry.detail}</p>
+                          ) : null}
 
-                      {entry.media && entry.media.url ? (
-                        <div className="mt-3 overflow-hidden rounded-xl">
-                          {entry.media.kind === "video" ? (
-                            <video
-                              src={entry.media.url}
-                              controls
-                              playsInline
-                              preload="metadata"
-                              className="max-h-80 w-full rounded-xl bg-accent-soft/50 object-cover"
-                            />
-                          ) : (
-                            // eslint-disable-next-line @next/next/no-img-element
-                            <img
-                              src={entry.media.url}
-                              alt={entry.detail ?? "生命记忆照片"}
-                              className="max-h-80 w-full rounded-xl object-cover"
-                            />
-                          )}
-                        </div>
-                      ) : null}
+                          {entry.media && entry.media.url ? (
+                            <div className="mt-3 overflow-hidden rounded-xl">
+                              {entry.media.kind === "video" ? (
+                                <video
+                                  src={entry.media.url}
+                                  controls
+                                  playsInline
+                                  preload="metadata"
+                                  className="max-h-80 w-full rounded-xl bg-accent-soft/50 object-cover"
+                                />
+                              ) : (
+                                // eslint-disable-next-line @next/next/no-img-element
+                                <img
+                                  src={entry.media.url}
+                                  alt={entry.detail ?? "A memory photo"}
+                                  className="max-h-80 w-full rounded-xl object-cover"
+                                />
+                              )}
+                            </div>
+                          ) : null}
 
-                      {timeline.isOwner && entry.visibility === "private" ? (
-                        <p className="mt-2 text-[11px] text-muted/80">仅自己可见</p>
-                      ) : null}
+                          {timeline.isOwner && entry.visibility === "private" ? (
+                            <p className="mt-2 text-[11px] text-muted/80">Only you can see this</p>
+                          ) : null}
+                        </>
+                      )}
                     </div>
                   </li>
                 ))}
@@ -156,7 +176,7 @@ export default async function MemoriesPage({
 
       {timeline.isOwner && timeline.snapshots.length > 0 ? (
         <section className="mt-12 rounded-2xl border border-line/80 bg-surface px-5 py-5">
-          <h2 className="text-xs uppercase tracking-[0.2em] text-muted">生命版本</h2>
+          <h2 className="text-xs uppercase tracking-[0.2em] text-muted">Life versions</h2>
           <ul className="mt-3 space-y-2 text-sm text-ink-soft">
             {timeline.snapshots.map((snapshot) => (
               <li key={snapshot.version} className="flex flex-wrap items-baseline justify-between gap-2">
@@ -168,7 +188,8 @@ export default async function MemoriesPage({
             ))}
           </ul>
           <p className="mt-3 text-xs leading-6 text-muted">
-            每次重要变化都会留下一个版本快照，旧的状态不会被覆盖。
+            Every meaningful change leaves a snapshot behind, so older states are never
+            overwritten.
           </p>
         </section>
       ) : null}

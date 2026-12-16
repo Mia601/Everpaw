@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 
 import type { LifeDetail } from "@everpaw/shared/lib/life/queries";
 import type { LifeTimeline } from "@everpaw/shared/types/life";
+import { getWeightUnitPreference } from "@everpaw/shared/lib/utils";
 
 import { StudioWorkspace } from "@/components/studio/studio-workspace";
 import { apiGet } from "@/lib/api-server";
@@ -30,6 +31,10 @@ export default async function LifeStudioPage({
   if (!life.isOwner) notFound();
 
   return (
-    <StudioWorkspace life={life} timeline={timeline.ok ? timeline.data.timeline : null} />
+    <StudioWorkspace
+      life={life}
+      timeline={timeline.ok ? timeline.data.timeline : null}
+      weightUnit={getWeightUnitPreference(user.user_metadata)}
+    />
   );
 }

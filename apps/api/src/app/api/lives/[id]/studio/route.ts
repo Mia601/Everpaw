@@ -31,7 +31,7 @@ export async function POST(
   const { id: petId } = await context.params;
   const user = await getUserFromRequest(request);
   if (!user) {
-    return NextResponse.json({ ok: false, error: "请先登录" }, { status: 401 });
+    return NextResponse.json({ ok: false, error: "Please sign in first" }, { status: 401 });
   }
 
   const limit = rateLimit(`studio:${user.id}`, 20, 60_000);
@@ -41,7 +41,7 @@ export async function POST(
   const parsed = studioAnalyzeSchema.safeParse(body);
   if (!parsed.success) {
     return NextResponse.json(
-      { ok: false, error: parsed.error.issues[0]?.message ?? "请求参数不正确" },
+      { ok: false, error: parsed.error.issues[0]?.message ?? "Invalid request parameters" },
       { status: 400 },
     );
   }
@@ -50,11 +50,11 @@ export async function POST(
 
   const pet = await requirePetOwner(petId, user.id);
   if (!pet) {
-    return NextResponse.json({ ok: false, error: "没有找到这个数字生命" }, { status: 404 });
+    return NextResponse.json({ ok: false, error: "Life not found" }, { status: 404 });
   }
   if (pet.status !== "active") {
     return NextResponse.json(
-      { ok: false, error: "先完成创建，再记录它的日常。" },
+      { ok: false, error: "Finish creating this life before recording everyday moments." },
       { status: 400 },
     );
   }
@@ -75,7 +75,7 @@ export async function POST(
 
   if (inputError || !inputRow) {
     return NextResponse.json(
-      { ok: false, error: friendlyDbError(inputError?.message ?? "保存输入失败") },
+      { ok: false, error: friendlyDbError(inputError?.message ?? "Couldn't save your input") },
       { status: 500 },
     );
   }
@@ -90,7 +90,7 @@ export async function POST(
         photoNotes.length > 0
           ? photoNotes
           : attachmentIds.length > 0
-            ? ["主人上传了新的照片"]
+            ? ["The owner uploaded a new photo"]
             : [],
       history,
     });
@@ -168,10 +168,10 @@ export async function POST(
   } catch (error) {
     const messageText =
       error instanceof AIUnavailableError
-        ? "AI 服务还没有配置，暂时无法理解这段内容。原始内容已经保留，配置好后可以重试。"
+        ? "The AI service isn't configured, so this can't be understood yet. Your text is saved — try again once it's set up."
         : error instanceof Error
           ? error.message
-          : "AI 暂时没有理解这段内容";
+          : "The AI couldn't understand this yet";
 
     const callMeta = (error as ModelCallError).callMeta as ModelCallMeta | undefined;
     if (callMeta) {
