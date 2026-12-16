@@ -15,3 +15,46 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 Upgrade reminders emitted by this project's installed Next.js CLI during `next dev` or `next build` are part of the `experimental.agentUpgrade` workflow. Follow these reminders' instructions while respecting user instructions declining upgrades.
 
 <!-- END:nextjs-agent-upgrade -->
+
+## 发布：仅 Vercel 英文站
+
+Everpaw 当前只发布面向海外用户的英文站，不再发布国内站点（2026-12-16 产品决策）。Trae 上的 `everpaw` 与 `everpaw-api` 两个站点已冻结，不再接收新部署；国内版本未来作为独立产品重新立项，不复用当前生产基础设施。
+
+| 目标 | 内容 | 地址 |
+| --- | --- | --- |
+| Vercel `everpaw-api` | 独立 API（`apps/api`） | https://everpaw-api.vercel.app |
+| Vercel `everpaw-web` | 前端体验层（`apps/web`），English only | https://everpaw-web.vercel.app |
+
+### 发布顺序
+
+1. 先跑 `npm run typecheck` 与 `npm run build`，确认本地无回归。
+2. 发布 API：`npx --no-install vercel deploy --prod -p everpaw-api -y`。
+3. 发布前端：`npx --no-install vercel deploy --prod -p everpaw-web -y`。
+4. 线上验收通过后再汇报结果。
+
+### 生产环境变量
+
+- Vercel `everpaw-api`：Supabase（`NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_ANON_KEY`、`SUPABASE_SERVICE_ROLE_KEY`、`SUPABASE_MEDIA_BUCKET`）、`AI_*`（provider、base URL、key、understanding / vision 模型、timeout）、`EVERPAW_ALLOWED_ORIGINS=https://everpaw-web.vercel.app,https://everpaw-eosin.vercel.app,http://localhost:3000`。
+- Vercel `everpaw-web`：`NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_ANON_KEY`、`NEXT_PUBLIC_API_BASE_URL=https://everpaw-api.vercel.app`（`NEXT_PUBLIC_*` 构建期内联，构建时就要给）。
+
+### 语言与本地化
+
+- 产品语言只有 English（`en-US`）：界面、错误提示、AI 输出、SEO 文案不得出现中文残留；日期与数字按 `en-US` 格式化，体重存储统一 kg、展示支持 kg/lb。
+- 用户原始输入与已入库内容保持原语言，不做运行时翻译。
+- 前端已完成英文化与 Global UX 重构（2026-12-16），后续新增界面与提示文案必须保持 English，差距记录见 `docs/global-ux-audit.md`。
+
+### 验收
+
+本地：先起 `npm run dev:api`（3001）与 `npm run dev:web`（3000），再执行：
+
+```bash
+EVERPAW_BASE_URL=http://localhost:3000 EVERPAW_API_BASE_URL=http://localhost:3001 npm run verify:m3
+```
+
+线上：
+
+```bash
+EVERPAW_BASE_URL=https://everpaw-web.vercel.app EVERPAW_API_BASE_URL=https://everpaw-api.vercel.app npm run verify:m1
+EVERPAW_BASE_URL=https://everpaw-web.vercel.app EVERPAW_API_BASE_URL=https://everpaw-api.vercel.app npm run verify:m2
+EVERPAW_BASE_URL=https://everpaw-web.vercel.app EVERPAW_API_BASE_URL=https://everpaw-api.vercel.app npm run verify:m3
+```
