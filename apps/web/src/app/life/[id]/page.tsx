@@ -166,6 +166,12 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
               How they&apos;ve changed
             </Link>
             <Link
+              href={`/life/${pet.id}/portrait`}
+              className="rounded-full border border-line bg-surface px-4 py-2 text-xs text-ink-soft transition hover:border-accent/45 hover:text-ink"
+            >
+              Living Portrait
+            </Link>
+            <Link
               href="#photos"
               className="rounded-full border border-line bg-surface px-4 py-2 text-xs text-ink-soft transition hover:border-accent/45 hover:text-ink"
             >
@@ -415,6 +421,31 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
                     {trait}
                   </span>
                 ))}
+              </div>
+            </section>
+          ) : null}
+
+          {life.isOwner ? (
+            <section>
+              <div className="flex flex-wrap items-baseline justify-between gap-2">
+                <h2 className="text-[11px] uppercase tracking-[0.24em] text-accent">
+                  Living Portrait
+                </h2>
+                <Link
+                  href={`/life/${pet.id}/portrait`}
+                  className="text-[11px] text-muted underline decoration-line underline-offset-4 transition hover:text-ink"
+                >
+                  Open portraits
+                </Link>
+              </div>
+              <div className="mt-4 rounded-[20px] border border-accent-soft/60 bg-accent-soft/25 px-5 py-5">
+                <p className="text-sm leading-6 text-ink-soft">
+                  Turn a favorite photo into a short, gentle animation. Portraits are generated with
+                  AI and always kept separate from real memories.
+                </p>
+                <span className="mt-3 inline-block rounded-full border border-line bg-surface px-3 py-1 text-[10px] uppercase tracking-[0.12em] text-muted">
+                  Not available yet
+                </span>
               </div>
             </section>
           ) : null}
