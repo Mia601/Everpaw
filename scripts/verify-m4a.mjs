@@ -269,7 +269,7 @@ async function main() {
         inputRow?.[0]?.raw_text ?? "null",
       );
 
-      const timelineRes = await api(`/api/lives/${petId}/memories`, {}, token);
+      const timelineRes = await api(`/api/lives/${petId}/timeline`, {}, token);
       const entries = timelineRes.json?.timeline?.entries ?? [];
       const newestEvent = entries.find((entry) => entry.kind === "event");
       assert(
@@ -318,14 +318,14 @@ async function main() {
       const memoryId = newestEvent?.id?.replace("event:", "") ?? null;
       if (memoryId) {
         const hidden = await api(
-          `/api/lives/${petId}/memories/${memoryId}`,
+          `/api/lives/${petId}/timeline/${memoryId}`,
           { method: "PATCH", json: { visibility: "private" } },
           token,
         );
         assert("F 单条记忆可单独收回", Boolean(hidden.ok && hidden.json?.ok), hidden.json?.error || "");
 
         const featured = await api(
-          `/api/lives/${petId}/memories/${memoryId}`,
+          `/api/lives/${petId}/timeline/${memoryId}`,
           { method: "PATCH", json: { is_featured: true } },
           token,
         );
@@ -344,7 +344,7 @@ async function main() {
         );
 
         const shared = await api(
-          `/api/lives/${petId}/memories/${memoryId}`,
+          `/api/lives/${petId}/timeline/${memoryId}`,
           { method: "PATCH", json: { visibility: "public" } },
           token,
         );
@@ -358,13 +358,13 @@ async function main() {
         await api(`/api/lives/${petId}`, { method: "PATCH", json: { visibility: "private" } }, token);
 
         const otherEdit = await api(
-          `/api/lives/${petId}/memories/${memoryId}`,
+          `/api/lives/${petId}/timeline/${memoryId}`,
           { method: "PATCH", json: { visibility: "private" } },
           otherToken,
         );
         assert("G 他人不能修改他人记忆", otherEdit.status === 404, `HTTP ${otherEdit.status}`);
 
-        const removed = await api(`/api/lives/${petId}/memories/${memoryId}`, { method: "DELETE" }, token);
+        const removed = await api(`/api/lives/${petId}/timeline/${memoryId}`, { method: "DELETE" }, token);
         assert("F 删除单条记忆", Boolean(removed.ok && removed.json?.ok), removed.json?.error || "");
         const afterDelete = await counts(petId);
         assert(

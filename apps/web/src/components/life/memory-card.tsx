@@ -43,7 +43,7 @@ export function MemoryCard({
     if (busy) return false;
     setBusy(action);
     try {
-      const response = await apiFetch(`/api/lives/${petId}/memories/${memory.id}`, {
+      const response = await apiFetch(`/api/lives/${petId}/timeline/${memory.id}`, {
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(body),
@@ -65,7 +65,7 @@ export function MemoryCard({
     if (busy) return;
     setBusy("delete");
     try {
-      const response = await apiFetch(`/api/lives/${petId}/memories/${memory.id}`, {
+      const response = await apiFetch(`/api/lives/${petId}/timeline/${memory.id}`, {
         method: "DELETE",
       });
       const json = (await response.json()) as { ok: boolean; error?: string };

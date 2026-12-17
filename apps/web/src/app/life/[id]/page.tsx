@@ -154,7 +154,7 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
               Record a moment
             </Link>
             <Link
-              href={`/life/${pet.id}/memories`}
+              href={`/life/${pet.id}/timeline`}
               className="rounded-full border border-line bg-surface px-4 py-2 text-xs text-ink-soft transition hover:border-accent/45 hover:text-ink"
             >
               Life timeline
@@ -221,7 +221,7 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
                 Recent memories
               </h2>
               <Link
-                href={`/life/${pet.id}/memories`}
+                href={`/life/${pet.id}/timeline`}
                 className="text-[11px] text-muted underline decoration-line underline-offset-4 transition hover:text-ink"
               >
                 See the full timeline
@@ -539,7 +539,7 @@ export default async function LifePage({ params }: { params: Promise<{ id: strin
                   Keep recording
                 </Link>
                 <Link
-                  href={`/life/${pet.id}/memories`}
+                  href={`/life/${pet.id}/timeline`}
                   className="rounded-full border border-line px-4 py-2 text-xs text-ink-soft transition hover:border-accent/45 hover:text-ink"
                 >
                   Life timeline

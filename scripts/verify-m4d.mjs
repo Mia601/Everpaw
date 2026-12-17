@@ -188,16 +188,16 @@ async function main() {
       { pet_id: petId, event_type: "outing", description: "Mountain hike with chicken snack", occurred_at: day(15), visibility: "public", data: {} },
     ]);
     const allEvents = await dbRows("life_events", `select=id&pet_id=eq.${petId}`);
-    const evRes = await api(`/api/lives/${petId}/memories?kind=event`, {}, token);
+    const evRes = await api(`/api/lives/${petId}/timeline?kind=event`, {}, token);
     const evEntries = (evRes.json?.timeline?.entries ?? []).filter((x) => x.kind === "event");
     assert("Day15 事件筛选条数 = SQL", Boolean(evRes.ok) && evEntries.length === allEvents.length,
       `api=${evEntries.length} sql=${allEvents.length}`);
-    const search = await api(`/api/lives/${petId}/memories?kind=event&query=chicken`, {}, token);
+    const search = await api(`/api/lives/${petId}/timeline?kind=event&query=chicken`, {}, token);
     const hits = (search.json?.timeline?.entries ?? []).filter((x) => x.kind === "event");
     assert("Day15 关键词命中真实描述", Boolean(search.ok) && hits.length === 1 && hits[0].detail?.includes("chicken"),
       `hits=${hits.length}`);
     const rangeDay = day(15).slice(0, 10);
-    const range = await api(`/api/lives/${petId}/memories?kind=event&from=${rangeDay}&to=${rangeDay}`, {}, token);
+    const range = await api(`/api/lives/${petId}/timeline?kind=event&from=${rangeDay}&to=${rangeDay}`, {}, token);
     const inRange = (range.json?.timeline?.entries ?? []).filter((x) => x.kind === "event");
     assert("Day15 日期区间生效", Boolean(range.ok) && inRange.length === 1 && inRange[0].detail?.includes("hike"),
       `in-range=${inRange.length}`);
@@ -216,12 +216,12 @@ async function main() {
 
     // ── Day 30：公开 + 访客隔离 ────────────────────────────────
     await dbPatch("pets", `id=eq.${petId}`, { visibility: "public", status: "active" });
-    const visitorEvents = await api(`/api/lives/${petId}/memories?kind=event`, {}, otherToken);
+    const visitorEvents = await api(`/api/lives/${petId}/timeline?kind=event`, {}, otherToken);
     const vEntries = (visitorEvents.json?.timeline?.entries ?? []).filter((x) => x.kind === "event");
     const publicSql = await dbRows("life_events", `select=id&pet_id=eq.${petId}&visibility=eq.public`);
     assert("Day30 访客只读公开事件", Boolean(visitorEvents.ok) && vEntries.length === publicSql.length,
       `api=${vEntries.length} sql=${publicSql.length}`);
-    const secretSearch = await api(`/api/lives/${petId}/memories?kind=event&query=vaccination`, {}, otherToken);
+    const secretSearch = await api(`/api/lives/${petId}/timeline?kind=event&query=vaccination`, {}, otherToken);
     const secretHits = (secretSearch.json?.timeline?.entries ?? []).filter((x) => x.kind === "event");
     assert("Day30 访客搜不到私密内容", Boolean(secretSearch.ok) && secretHits.length === 0,
       `hits=${secretHits.length}`);

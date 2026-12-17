@@ -22,8 +22,10 @@ Everpaw 当前只发布面向海外用户的英文站，不再发布国内站点
 
 | 目标 | 内容 | 地址 |
 | --- | --- | --- |
-| Vercel `everpaw-api` | 独立 API（`apps/api`） | https://everpaw-api.vercel.app |
-| Vercel `everpaw-web` | 前端体验层（`apps/web`），English only | https://everpaw-web.vercel.app |
+| Vercel `everpaw-api` | 独立 API（`apps/api`） | https://lifemori-api.vercel.app |
+| Vercel `everpaw-web` | 前端体验层（`apps/web`），English only | https://lifemori.vercel.app |
+
+> 2026-12-17：旧 everpaw 对外域名（`everpaw-web.vercel.app`、`everpaw-api.vercel.app`、`everpaw-eosin.vercel.app` 及自动生成的 `<project>-<team>.vercel.app`）已全部移除，仅保留 `lifemori.vercel.app` 与 `lifemori-api.vercel.app`。Vercel 项目名仍为 `everpaw-web` / `everpaw-api`（CLI `-p` 参数不变），如需彻底去掉默认生产域名需另行改项目名。
 
 ### 发布顺序
 
@@ -34,8 +36,8 @@ Everpaw 当前只发布面向海外用户的英文站，不再发布国内站点
 
 ### 生产环境变量
 
-- Vercel `everpaw-api`：Supabase（`NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_ANON_KEY`、`SUPABASE_SERVICE_ROLE_KEY`、`SUPABASE_MEDIA_BUCKET`）、`AI_*`（provider、base URL、key、understanding / vision 模型、timeout）、`EVERPAW_ALLOWED_ORIGINS=https://everpaw-web.vercel.app,https://everpaw-eosin.vercel.app,http://localhost:3000`。
-- Vercel `everpaw-web`：`NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_ANON_KEY`、`NEXT_PUBLIC_API_BASE_URL=https://everpaw-api.vercel.app`（`NEXT_PUBLIC_*` 构建期内联，构建时就要给）。
+- Vercel `everpaw-api`：Supabase（`NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_ANON_KEY`、`SUPABASE_SERVICE_ROLE_KEY`、`SUPABASE_MEDIA_BUCKET`）、`AI_*`（provider、base URL、key、understanding / vision 模型、timeout）、`EVERPAW_ALLOWED_ORIGINS=https://lifemori.vercel.app,http://localhost:3000`。
+- Vercel `everpaw-web`：`NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_ANON_KEY`、`NEXT_PUBLIC_API_BASE_URL=https://lifemori-api.vercel.app`（`NEXT_PUBLIC_*` 构建期内联，构建时就要给）。
 
 ### 语言与本地化
 
@@ -54,7 +56,7 @@ EVERPAW_BASE_URL=http://localhost:3000 EVERPAW_API_BASE_URL=http://localhost:300
 线上：
 
 ```bash
-EVERPAW_BASE_URL=https://everpaw-web.vercel.app EVERPAW_API_BASE_URL=https://everpaw-api.vercel.app npm run verify:m1
-EVERPAW_BASE_URL=https://everpaw-web.vercel.app EVERPAW_API_BASE_URL=https://everpaw-api.vercel.app npm run verify:m2
-EVERPAW_BASE_URL=https://everpaw-web.vercel.app EVERPAW_API_BASE_URL=https://everpaw-api.vercel.app npm run verify:m3
+EVERPAW_BASE_URL=https://lifemori.vercel.app EVERPAW_API_BASE_URL=https://lifemori-api.vercel.app npm run verify:m1
+EVERPAW_BASE_URL=https://lifemori.vercel.app EVERPAW_API_BASE_URL=https://lifemori-api.vercel.app npm run verify:m2
+EVERPAW_BASE_URL=https://lifemori.vercel.app EVERPAW_API_BASE_URL=https://lifemori-api.vercel.app npm run verify:m3
 ```

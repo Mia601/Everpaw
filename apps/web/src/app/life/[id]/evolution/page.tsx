@@ -183,7 +183,7 @@ export default async function EvolutionPage({
           Back to their page
         </Link>
         <Link
-          href={`/life/${id}/memories`}
+          href={`/life/${id}/timeline`}
           className="text-xs text-muted underline decoration-line underline-offset-4 transition hover:text-ink"
         >
           Life timeline

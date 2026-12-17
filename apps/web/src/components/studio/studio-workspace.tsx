@@ -507,7 +507,7 @@ export function StudioWorkspace({
           <ArrowLeft className="size-3.5" /> Back to their page
         </Link>
         <Link
-          href={`/life/${petId}/memories`}
+          href={`/life/${petId}/timeline`}
           className="inline-flex items-center gap-1.5 text-xs text-muted transition hover:text-ink"
         >
           <History className="size-3.5" /> Life timeline

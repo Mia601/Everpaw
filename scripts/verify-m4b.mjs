@@ -9,6 +9,7 @@
  *  D. 外貌 / 行为 / 喜好各自来自真实表记录
  *  E. 空数据的生命体：进化页各区块无编造值
  *  F. 权限：访客只读公开数据，不泄露体重历史 / 健康 / 原始输入
+ *  G. 路由统一：/timeline 为规范路径，旧 /memories 保留 308 永久重定向
  *
  * 用法：npm run verify:m4b
  */
@@ -171,30 +172,30 @@ async function main() {
 
     // ── A. 类型筛选与 SQL 计数一致 ──────────────────────────────
     const eventRows = await dbRows("life_events", `select=id&pet_id=eq.${petId}`);
-    const eventRes = await api(`/api/lives/${petId}/memories?kind=event`, {}, token);
+    const eventRes = await api(`/api/lives/${petId}/timeline?kind=event`, {}, token);
     const eventEntries = (eventRes.json?.timeline?.entries ?? []).filter((e) => e.kind === "event");
     assert("A 事件筛选条数与 SQL 一致", Boolean(eventRes.ok) && eventEntries.length === eventRows.length,
       `api=${eventEntries.length} sql=${eventRows.length}`);
 
-    const photoRes = await api(`/api/lives/${petId}/memories?kind=photo`, {}, token);
+    const photoRes = await api(`/api/lives/${petId}/timeline?kind=photo`, {}, token);
     const photoEntries = (photoRes.json?.timeline?.entries ?? []).filter((e) => e.kind === "photo");
     assert("A 照片筛选只返回照片", Boolean(photoRes.ok) && photoEntries.length >= 0 && photoEntries.every((e) => e.kind === "photo"),
       `photos=${photoEntries.length}`);
 
-    const weightRes = await api(`/api/lives/${petId}/memories?kind=weight`, {}, token);
+    const weightRes = await api(`/api/lives/${petId}/timeline?kind=weight`, {}, token);
     const weightEntries = (weightRes.json?.timeline?.entries ?? []).filter((e) => e.kind === "weight");
     const validWeights = await dbRows("state_records", `select=id&pet_id=eq.${petId}&field=eq.weight&is_valid=eq.true`);
     assert("A 体重筛选条数与 SQL 一致", Boolean(weightRes.ok) && weightEntries.length === validWeights.length,
       `api=${weightEntries.length} sql=${validWeights.length}`);
 
     // ── B. 关键词与区间 ─────────────────────────────────────────
-    const searchRes = await api(`/api/lives/${petId}/memories?kind=event&query=bone`, {}, token);
+    const searchRes = await api(`/api/lives/${petId}/timeline?kind=event&query=bone`, {}, token);
     const searchEntries = (searchRes.json?.timeline?.entries ?? []).filter((e) => e.kind === "event");
     assert("B 关键词命中 description", Boolean(searchRes.ok) && searchEntries.length === 1 && searchEntries[0].detail?.includes("bone"),
       `hits=${searchEntries.length}`);
 
     // 精确单日区间：只有 Jan 12 那条公开事件落在里面
-    const rangeRes = await api(`/api/lives/${petId}/memories?kind=event&from=2026-01-12&to=2026-01-12`, {}, token);
+    const rangeRes = await api(`/api/lives/${petId}/timeline?kind=event&from=2026-01-12&to=2026-01-12`, {}, token);
     const rangeEntries = (rangeRes.json?.timeline?.entries ?? []).filter((e) => e.kind === "event");
     assert("B 日期区间生效", Boolean(rangeRes.ok) && rangeEntries.length === 1 && rangeEntries[0].detail?.includes("bone"),
       `in-range=${rangeEntries.length}`);
@@ -227,7 +228,7 @@ async function main() {
       `milestones=${empty?.milestones?.length}`);
 
     // ── F. 访客隔离 ──────────────────────────────────────────────
-    const visitorRes = await api(`/api/lives/${petId}/memories?kind=event`, {}, otherToken);
+    const visitorRes = await api(`/api/lives/${petId}/timeline?kind=event`, {}, otherToken);
     const visitorEntries = visitorRes.json?.timeline?.entries ?? [];
     assert("F 访客 404（生命体私有）", visitorRes.status === 404, `status=${visitorRes.status}`);
 
@@ -237,7 +238,7 @@ async function main() {
       headers: serviceHeaders,
       body: JSON.stringify({ visibility: "public", status: "active" }),
     });
-    const publicRes = await api(`/api/lives/${petId}/memories?kind=event`, {}, otherToken);
+    const publicRes = await api(`/api/lives/${petId}/timeline?kind=event`, {}, otherToken);
     const publicEntries = (publicRes.json?.timeline?.entries ?? []).filter((e) => e.kind === "event");
     assert("F 访客只看公开事件", Boolean(publicRes.ok) && publicEntries.length === 3 && publicEntries.every((e) => e.visibility === "public"),
       `public=${publicEntries.length}`);
@@ -250,7 +251,7 @@ async function main() {
       `visitor-weight-points=${pe?.weight?.points?.length}`);
 
     // 访客搜私密关键词应无结果
-    const visitorSearch = await api(`/api/lives/${petId}/memories?kind=event&query=secret`, {}, otherToken);
+    const visitorSearch = await api(`/api/lives/${petId}/timeline?kind=event&query=secret`, {}, otherToken);
     const visitorHits = (visitorSearch.json?.timeline?.entries ?? []).filter((e) => e.kind === "event");
     assert("F 访客搜不到私密内容", Boolean(visitorSearch.ok) && visitorHits.length === 0, `hits=${visitorHits.length}`);
   } finally {
@@ -258,6 +259,36 @@ async function main() {
     if (emptyPetId) await deletePet(emptyPetId);
     console.log(`\n已清理验收数据：${petId} / ${emptyPetId}`);
   }
+
+  // ── G. 路由统一：/timeline 为规范路径，旧 /memories 308 兼容 ──
+  const probeId = "00000000-0000-4000-8000-000000000000";
+  const pageRedirect = await fetch(`${SITE}/life/${probeId}/memories?kind=event`, { redirect: "manual" });
+  const pageLocation = pageRedirect.headers.get("location") ?? "";
+  assert("G 旧页面 /memories 308 重定向到 /timeline",
+    pageRedirect.status === 308 && pageLocation.includes(`/life/${probeId}/timeline`),
+    `status=${pageRedirect.status} location=${pageLocation}`);
+  assert("G 页面重定向保留筛选参数", pageLocation.includes("kind=event"), `location=${pageLocation}`);
+
+  const apiRedirect = await fetch(`${API}/api/lives/${probeId}/memories?kind=event`, { redirect: "manual" });
+  const apiLocation = apiRedirect.headers.get("location") ?? "";
+  assert("G 旧 API /memories 308 重定向到 /timeline",
+    apiRedirect.status === 308 && apiLocation.includes(`/api/lives/${probeId}/timeline`),
+    `status=${apiRedirect.status} location=${apiLocation}`);
+
+  const legacyPatch = await fetch(`${API}/api/lives/${probeId}/memories/${probeId}`, {
+    method: "PATCH",
+    redirect: "manual",
+    headers: { "Content-Type": "application/json" },
+    body: "{}",
+  });
+  assert("G 旧单条记忆 API 308 重定向",
+    legacyPatch.status === 308 && (legacyPatch.headers.get("location") ?? "").includes("/timeline/"),
+    `status=${legacyPatch.status}`);
+
+  const canonical = await fetch(`${API}/api/lives/${probeId}/timeline`);
+  const canonicalJson = await canonical.json().catch(() => null);
+  assert("G 规范 /timeline 路由真实存在", canonical.status === 404 && canonicalJson?.ok === false,
+    `status=${canonical.status}`);
 
   const passed = results.filter((item) => item.status === "pass").length;
   const failed = results.filter((item) => item.status === "fail").length;

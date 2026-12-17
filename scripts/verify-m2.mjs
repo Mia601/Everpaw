@@ -323,7 +323,7 @@ async function main() {
     );
 
     // ── G. 时间线与公开范围 ───────────────────────────────────────
-    const timelineRes = await api(`/api/lives/${petId}/memories`, {}, token);
+    const timelineRes = await api(`/api/lives/${petId}/timeline`, {}, token);
     const timeline = timelineRes.json?.timeline;
     const entries = timeline?.entries ?? [];
     assert("C02 时间线可读", Boolean(timelineRes.ok && entries.length > 0), `entries=${entries.length}`);
@@ -347,7 +347,7 @@ async function main() {
     const publish = await api(`/api/lives/${petId}`, { method: "PATCH", json: { visibility: "public" } }, token);
     assert("公开主页", Boolean(publish.ok), publish.json?.error || "");
 
-    const publicTimeline = await api(`/api/lives/${petId}/memories`, {}, null);
+    const publicTimeline = await api(`/api/lives/${petId}/timeline`, {}, null);
     const publicEntries = publicTimeline.json?.timeline?.entries ?? [];
     assert(
       "公开时间线只包含公开事件",
@@ -368,7 +368,7 @@ async function main() {
     await api(`/api/lives/${petId}`, { method: "PATCH", json: { visibility: "private" } }, token);
 
     // ── H. 权限 ───────────────────────────────────────────────────
-    const otherTimeline = await api(`/api/lives/${petId}/memories`, {}, otherToken);
+    const otherTimeline = await api(`/api/lives/${petId}/timeline`, {}, otherToken);
     assert("他人不能读取私有宠物时间线", otherTimeline.status === 404, `HTTP ${otherTimeline.status}`);
 
     const otherStudio = await api(`/api/lives/${petId}/studio`, { method: "POST", json: { message: "你好" } }, otherToken);

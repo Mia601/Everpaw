@@ -22,7 +22,7 @@ export default async function LifeStudioPage({
 
   const [detail, timeline] = await Promise.all([
     apiGet<{ life: LifeDetail }>(`/api/lives/${id}`),
-    apiGet<{ timeline: LifeTimeline }>(`/api/lives/${id}/memories`),
+    apiGet<{ timeline: LifeTimeline }>(`/api/lives/${id}/timeline`),
   ]);
 
   if (!detail.ok) notFound();
