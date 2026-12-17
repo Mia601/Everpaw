@@ -501,7 +501,7 @@ export function StudioWorkspace({
     <div className="mx-auto max-w-3xl px-5 pb-44 pt-8 sm:px-8 sm:pt-10">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          href={`/life/${petId}`}
+          href={`/life/${petId}/home`}
           className="inline-flex items-center gap-1.5 text-xs text-muted transition hover:text-ink"
         >
           <ArrowLeft className="size-3.5" /> Back to their page

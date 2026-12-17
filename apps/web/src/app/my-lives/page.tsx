@@ -77,7 +77,7 @@ export default async function MyLivesPage() {
             return (
               <li key={life.id}>
                 <Link
-                  href={`/life/${life.id}`}
+                  href={`/life/${life.id}/home`}
                   className="group block overflow-hidden rounded-[24px] border border-line/80 bg-surface transition hover:-translate-y-0.5 hover:border-accent/35 hover:shadow-[0_24px_50px_-34px_rgba(80,52,28,0.45)]"
                 >
                   <div className="relative aspect-[4/3] overflow-hidden bg-accent-soft/60">

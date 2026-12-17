@@ -366,7 +366,7 @@ export function SettingsPanel({
                     </p>
                   </div>
                   <Link
-                    href={`/life/${life.id}`}
+                    href={`/life/${life.id}/home`}
                     className="rounded-full border border-line px-4 py-1.5 text-xs text-ink-soft transition hover:border-accent/45 hover:text-ink"
                   >
                     Manage visibility

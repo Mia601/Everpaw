@@ -299,7 +299,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
       if (!response.ok || !json.ok || !json.id) {
         throw new Error(json.error || "Couldn't create this life. Please try again.");
       }
-      router.push(`/life/${json.id}`);
+      router.push(`/life/${json.id}/home`);
       router.refresh();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Couldn't create this life. Please try again.");
@@ -522,7 +522,7 @@ export function CreateWorkspace({ aiReady }: { aiReady: boolean }) {
               ) : null}
 
               {skippedPhotos ? (
-                <span className="text-xs text-muted">No photos for now — the page will use a placeholder.</span>
+                <span className="text-xs text-muted">No photos for now — you can add them anytime.</span>
               ) : null}
             </div>
           </div>

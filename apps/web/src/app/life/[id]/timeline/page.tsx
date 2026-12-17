@@ -92,7 +92,7 @@ export default async function TimelinePage({
     <div className="mx-auto max-w-3xl px-5 py-12 sm:px-8 sm:py-16">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Link
-          href={`/life/${id}`}
+          href={`/life/${id}/home`}
           className="text-xs text-muted underline decoration-line underline-offset-4 transition hover:text-ink"
         >
           Back to their page

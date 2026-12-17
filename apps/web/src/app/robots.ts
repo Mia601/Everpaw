@@ -18,6 +18,7 @@ export default function robots(): MetadataRoute.Robots {
         "/my-lives",
         "/settings",
         "/auth/",
+        "/life/*/home",
         "/life/*/studio",
         "/life/*/portrait",
       ],
