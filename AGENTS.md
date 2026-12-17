@@ -22,22 +22,22 @@ Everpaw 当前只发布面向海外用户的英文站，不再发布国内站点
 
 | 目标 | 内容 | 地址 |
 | --- | --- | --- |
-| Vercel `everpaw-api` | 独立 API（`apps/api`） | https://lifemori-api.vercel.app |
-| Vercel `everpaw-web` | 前端体验层（`apps/web`），English only | https://lifemori.vercel.app |
+| Vercel `lifemori-api` | 独立 API（`apps/api`） | https://lifemori-api.vercel.app |
+| Vercel `lifemori` | 前端体验层（`apps/web`），English only | https://lifemori.vercel.app |
 
-> 2026-12-17：旧 everpaw 对外域名（`everpaw-web.vercel.app`、`everpaw-api.vercel.app`、`everpaw-eosin.vercel.app` 及自动生成的 `<project>-<team>.vercel.app`）已全部移除，仅保留 `lifemori.vercel.app` 与 `lifemori-api.vercel.app`。Vercel 项目名仍为 `everpaw-web` / `everpaw-api`（CLI `-p` 参数不变），如需彻底去掉默认生产域名需另行改项目名。
+> 2026-12-17：旧 everpaw 对外域名（`everpaw-web.vercel.app`、`everpaw-api.vercel.app`、`everpaw-eosin.vercel.app` 及自动生成的 `<project>-<team>.vercel.app`）已全部移除。Vercel 项目名已从 `everpaw-web` / `everpaw-api` 改为 `lifemori` / `lifemori-api`（项目 ID 不变），因此 `<project>.vercel.app` 默认生产域名本身就是 lifemori 域名，CLI 部署不会再重建 everpaw 域名。npm workspace 包名仍为 `everpaw-web` / `everpaw-api`，与 Vercel 项目名无关。
 
 ### 发布顺序
 
 1. 先跑 `npm run typecheck` 与 `npm run build`，确认本地无回归。
-2. 发布 API：`npx --no-install vercel deploy --prod -p everpaw-api -y`。
-3. 发布前端：`npx --no-install vercel deploy --prod -p everpaw-web -y`。
+2. 发布 API：`npx --no-install vercel deploy --prod -p lifemori-api -y`。
+3. 发布前端：`npx --no-install vercel deploy --prod -p lifemori -y`。
 4. 线上验收通过后再汇报结果。
 
 ### 生产环境变量
 
-- Vercel `everpaw-api`：Supabase（`NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_ANON_KEY`、`SUPABASE_SERVICE_ROLE_KEY`、`SUPABASE_MEDIA_BUCKET`）、`AI_*`（provider、base URL、key、understanding / vision 模型、timeout）、`EVERPAW_ALLOWED_ORIGINS=https://lifemori.vercel.app,http://localhost:3000`。
-- Vercel `everpaw-web`：`NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_ANON_KEY`、`NEXT_PUBLIC_API_BASE_URL=https://lifemori-api.vercel.app`（`NEXT_PUBLIC_*` 构建期内联，构建时就要给）。
+- Vercel `lifemori-api`：Supabase（`NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_ANON_KEY`、`SUPABASE_SERVICE_ROLE_KEY`、`SUPABASE_MEDIA_BUCKET`）、`AI_*`（provider、base URL、key、understanding / vision 模型、timeout）、`EVERPAW_ALLOWED_ORIGINS=https://lifemori.vercel.app,http://localhost:3000`。
+- Vercel `lifemori`：`NEXT_PUBLIC_SUPABASE_URL`、`NEXT_PUBLIC_SUPABASE_ANON_KEY`、`NEXT_PUBLIC_API_BASE_URL=https://lifemori-api.vercel.app`（`NEXT_PUBLIC_*` 构建期内联，构建时就要给）。
 
 ### 语言与本地化
 
