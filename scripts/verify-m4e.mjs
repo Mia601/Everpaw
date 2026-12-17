@@ -8,8 +8,11 @@
  *     - studio confirm 同一 input 并发两次，只写入一次，另一方幂等返回 alreadyApplied
  *     - 写入失败时释放抢占（applied_at 复原为 null），随后可正常重试
  *     - create confirm 同一 draft 并发两次，只 finalize 一次（初始体重/事件/快照无重复）
+ *  D. 共享限流 RPC 真实生效：service_role 可调、并发原子计数、匿名不可调用
+ *     （D 失败通常意味着 rate_limit migration 未执行，生产已静默降级为内存限流）
  *
- * 前置：API 服务已在 EVERPAW_API_BASE_URL 运行（沿用 m1–m4d 约定）。
+ * 前置：API 服务已在 EVERPAW_API_BASE_URL 运行（沿用 m1–m4d 约定）；
+ *       Supabase 已执行 20261216200000_everpaw_rate_limit.sql。
  * 用法：npm run verify:m4e
  */
 import fs from "node:fs";
@@ -324,6 +327,45 @@ async function main() {
   } finally {
     await deletePet(petId);
     await deletePet(draftPetId);
+  }
+
+  // ── D. 共享限流 RPC 真实生效（需已执行 20261216200000 migration） ──
+  // 目的：守护"生产确实在用跨实例共享计数"，而不是静默降级到进程内内存限流。
+  const anon = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+  const rpc = async (pKey, pLimit, pWindowMs, headers = serviceHeaders) => {
+    const response = await fetch(`${SUPABASE_URL}/rest/v1/rpc/consume_rate_limit`, {
+      method: "POST",
+      headers: { ...headers, "Content-Type": "application/json" },
+      body: JSON.stringify({ p_key: pKey, p_limit: pLimit, p_window_ms: pWindowMs }),
+    });
+    let json = null;
+    try { json = await response.json(); } catch { json = null; }
+    return { status: response.status, json };
+  };
+
+  const single = await rpc(`verify-m4e-rl-${Date.now()}`, 3, 60_000);
+  assert("D service_role 可调用共享限流 RPC", single.status === 200 && single.json?.allowed === true,
+    `status=${single.status}（若 404 请执行 rate_limit migration）`);
+  assert("D RPC 返回递减的 remaining", single.json?.remaining === 2, `remaining=${single.json?.remaining}`);
+
+  const concurrentKey = `verify-m4e-rl-concurrent-${Date.now()}`;
+  const calls = await Promise.all(Array.from({ length: 5 }, () => rpc(concurrentKey, 3, 60_000)));
+  const allowedCount = calls.filter((item) => item.json?.allowed === true).length;
+  const counts = calls.map((item) => item.json?.count)
+    .filter((value) => typeof value === "number").sort((a, b) => a - b);
+  assert("D 并发 5 次只放行 3 次（跨实例共享计数）", allowedCount === 3, `allowed=${allowedCount}`);
+  assert("D 原子 upsert 产生唯一递增计数", counts.join(",") === "1,2,3,4,5", `counts=${counts.join(",")}`);
+  const deniedCall = calls.find((item) => item.json?.allowed === false);
+  assert("D 超限返回 retry_after_ms", Number(deniedCall?.json?.retry_after_ms) > 0,
+    `retry_after_ms=${deniedCall?.json?.retry_after_ms}`);
+
+  if (anon) {
+    const anonRes = await rpc(`verify-m4e-anon-${Date.now()}`, 3, 60_000,
+      { apikey: anon, Authorization: `Bearer ${anon}` });
+    assert("D 匿名不可调用共享限流 RPC", anonRes.status >= 400 || anonRes.json?.allowed !== true,
+      `status=${anonRes.status}`);
+  } else {
+    record("D 匿名不可调用共享限流 RPC", "skip", "缺少 NEXT_PUBLIC_SUPABASE_ANON_KEY");
   }
 
   const passed = results.filter((item) => item.status === "pass").length;
