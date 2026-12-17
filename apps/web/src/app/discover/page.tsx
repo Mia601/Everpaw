@@ -1,10 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 
 import type { DiscoverPage } from "@everpaw/shared/lib/life/queries";
 
 import { DiscoverCard } from "@/components/discover/discover-card";
 import { DiscoverMore } from "@/components/discover/discover-more";
+import { CardGridSkeleton } from "@/components/page-loading";
 import { apiGet } from "@/lib/api-server";
 
 export const metadata: Metadata = {
@@ -28,15 +30,11 @@ function buildHref(params: { q?: string; species?: string }) {
   return query ? `/discover?${query}` : "/discover";
 }
 
-export default async function DiscoverPage({
-  searchParams,
-}: {
-  searchParams: Promise<{ q?: string; species?: string }>;
-}) {
-  const params = await searchParams;
-  const query = params.q?.trim() ?? "";
-  const species = params.species?.trim() ?? "";
-
+/**
+ * 页内 Suspense 边界：页头与筛选表单先到达，公开故事列表流式填充。
+ * 边界只在公开页引入；life 权限路由不新增边界，以免破坏 notFound() 的 404 语义。
+ */
+async function DiscoverResults({ query, species }: { query: string; species: string }) {
   const search = new URLSearchParams();
   if (query) search.set("q", query);
   if (species) search.set("species", species);
@@ -47,6 +45,67 @@ export default async function DiscoverPage({
 
   const lives = result.ok ? result.data.lives : [];
   const nextCursor = result.ok ? result.data.nextCursor ?? "" : "";
+
+  if (!result.ok) {
+    return (
+      <div className="mt-12 rounded-[24px] border border-dashed border-line bg-surface/60 px-6 py-14 text-center">
+        <p className="font-display text-2xl text-ink">Public stories aren&apos;t loading</p>
+        <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-muted">{result.error}</p>
+      </div>
+    );
+  }
+
+  if (lives.length === 0) {
+    return (
+      <div className="mt-12 rounded-[24px] border border-dashed border-line bg-surface/60 px-6 py-14 text-center">
+        <p className="font-display text-2xl text-ink">
+          {query || species ? "No stories matched" : "It's quiet here for now"}
+        </p>
+        <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-muted">
+          {query || species
+            ? "Try another word, or browse all public lives."
+            : "When the first owner shares a story, this page will start to fill up."}
+        </p>
+        {query || species ? (
+          <Link
+            href="/discover"
+            className="mt-7 inline-flex rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-deep"
+          >
+            Browse everything
+          </Link>
+        ) : null}
+      </div>
+    );
+  }
+
+  return (
+    <>
+      <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {lives.map((life) => (
+          <li key={life.id}>
+            <DiscoverCard life={life} />
+          </li>
+        ))}
+      </ul>
+      {nextCursor ? (
+        <DiscoverMore query={query} species={species} initialCursor={nextCursor} />
+      ) : (
+        <p className="mt-10 text-center text-xs text-muted">
+          That&apos;s every public story so far.
+        </p>
+      )}
+    </>
+  );
+}
+
+export default async function DiscoverPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ q?: string; species?: string }>;
+}) {
+  const params = await searchParams;
+  const query = params.q?.trim() ?? "";
+  const species = params.species?.trim() ?? "";
 
   return (
     <div className="mx-auto max-w-6xl px-5 py-14 sm:px-8 sm:py-20">
@@ -103,48 +162,12 @@ export default async function DiscoverPage({
         })}
       </div>
 
-      {!result.ok ? (
-        <div className="mt-12 rounded-[24px] border border-dashed border-line bg-surface/60 px-6 py-14 text-center">
-          <p className="font-display text-2xl text-ink">Public stories aren&apos;t loading</p>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-muted">{result.error}</p>
-        </div>
-      ) : lives.length === 0 ? (
-        <div className="mt-12 rounded-[24px] border border-dashed border-line bg-surface/60 px-6 py-14 text-center">
-          <p className="font-display text-2xl text-ink">
-            {query || species ? "No stories matched" : "It's quiet here for now"}
-          </p>
-          <p className="mx-auto mt-3 max-w-md text-sm leading-7 text-muted">
-            {query || species
-              ? "Try another word, or browse all public lives."
-              : "When the first owner shares a story, this page will start to fill up."}
-          </p>
-          {query || species ? (
-            <Link
-              href="/discover"
-              className="mt-7 inline-flex rounded-full bg-accent px-5 py-2.5 text-sm font-medium text-white transition hover:bg-accent-deep"
-            >
-              Browse everything
-            </Link>
-          ) : null}
-        </div>
-      ) : (
-        <>
-          <ul className="mt-10 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {lives.map((life) => (
-              <li key={life.id}>
-                <DiscoverCard life={life} />
-              </li>
-            ))}
-          </ul>
-          {nextCursor ? (
-            <DiscoverMore query={query} species={species} initialCursor={nextCursor} />
-          ) : (
-            <p className="mt-10 text-center text-xs text-muted">
-              That&apos;s every public story so far.
-            </p>
-          )}
-        </>
-      )}
+      <Suspense
+        key={`${query}|${species}`}
+        fallback={<CardGridSkeleton label="Loading public stories…" />}
+      >
+        <DiscoverResults query={query} species={species} />
+      </Suspense>
     </div>
   );
 }

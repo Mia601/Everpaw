@@ -11,6 +11,7 @@
     "dev:api": "npm run dev --workspace everpaw-api",
     "build": "npm run build --workspaces --if-present",
     "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "vitest run",
     "setup:supabase": "node scripts/setup-supabase.mjs",
     "verify:m1": "node scripts/verify-m1.mjs",
     "verify:m2": "node scripts/verify-m2.mjs",
@@ -21,7 +22,11 @@
     "verify:m4d": "node scripts/verify-m4d.mjs",
     "verify:m4e": "node scripts/verify-m4e.mjs",
     "verify:seo": "node scripts/verify-seo.mjs",
+    "verify:security": "node scripts/verify-security.mjs",
     "eval:ai": "node scripts/eval-ai.mjs",
     "export:training": "node scripts/export-training-data.mjs"
+  },
+  "devDependencies": {
+    "vitest": "^5.1.2"
   }
 }

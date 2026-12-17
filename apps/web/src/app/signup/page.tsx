@@ -4,6 +4,7 @@ import { Suspense, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 
+import { InlineSkeleton } from "@/components/page-loading";
 import { createSupabaseBrowserClient } from "@/lib/supabase/client";
 
 function safeNext(value: string | null) {
@@ -124,7 +125,7 @@ function SignupForm() {
 
 export default function SignupPage() {
   return (
-    <Suspense fallback={<div className="px-5 py-24 text-sm text-muted">Opening…</div>}>
+    <Suspense fallback={<InlineSkeleton label="Opening the sign-up page…" />}>
       <SignupForm />
     </Suspense>
   );

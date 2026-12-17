@@ -4,6 +4,8 @@ import { Suspense, useMemo } from "react";
 import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 
+import { InlineSkeleton } from "@/components/page-loading";
+
 function safeNext(value: string | null) {
   if (!value || !value.startsWith("/") || value.startsWith("//")) return "/create";
   return value;
@@ -79,7 +81,7 @@ function VerifiedContent() {
 
 export default function VerifiedPage() {
   return (
-    <Suspense fallback={<div className="px-5 py-24 text-sm text-muted">Opening…</div>}>
+    <Suspense fallback={<InlineSkeleton label="Checking your verification link…" />}>
       <VerifiedContent />
     </Suspense>
   );

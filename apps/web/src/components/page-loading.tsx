@@ -17,6 +17,56 @@ export function Skeleton({
   );
 }
 
+/**
+ * 页内 Suspense fallback：小块文字占位。
+ * Skeleton 本身 aria-hidden，因此用 role=status + sr-only 文案保留可读状态。
+ */
+export function InlineSkeleton({
+  label = "Loading…",
+  lines = 3,
+}: {
+  label?: string;
+  lines?: number;
+}) {
+  return (
+    <div role="status" aria-live="polite" className="mx-auto max-w-6xl px-5 py-24 sm:px-8">
+      <span className="sr-only">{label}</span>
+      <div className="space-y-3">
+        {Array.from({ length: lines }, (_, index) => (
+          <Skeleton key={index} className={index === lines - 1 ? "h-4 w-2/3" : "h-4 w-full"} />
+        ))}
+      </div>
+    </div>
+  );
+}
+
+/** 与 DiscoverCard 网格同布局的页内骨架，避免列表流式到达时跳版。 */
+export function CardGridSkeleton({
+  count = 6,
+  label = "Loading stories…",
+}: {
+  count?: number;
+  label?: string;
+}) {
+  return (
+    <div role="status" aria-live="polite" className="mt-10">
+      <span className="sr-only">{label}</span>
+      <ul className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {Array.from({ length: count }, (_, index) => (
+          <li key={index} className="overflow-hidden rounded-[24px] border border-line/80 bg-surface">
+            <Skeleton className="aspect-[4/3] w-full" />
+            <div className="space-y-3 px-5 py-5">
+              <Skeleton className="h-6 w-2/3" />
+              <Skeleton className="h-3 w-1/2" />
+              <Skeleton className="h-3 w-full" />
+            </div>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 type Variant = "default" | "editor" | "profile" | "chart" | "form";
 
 /**
