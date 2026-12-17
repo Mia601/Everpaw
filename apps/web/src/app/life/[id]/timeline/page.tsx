@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
@@ -9,7 +10,19 @@ import { MemoryCard } from "@/components/life/memory-card";
 import { TimelineControls } from "@/components/life/timeline-controls";
 import { apiGet } from "@/lib/api-server";
 
-export const metadata = { title: "Life Timeline" };
+/** Filter query strings must not create duplicate indexed pages. */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  return {
+    title: "Life Timeline",
+    description: "The moments that make up a life, in the order they happened.",
+    alternates: { canonical: `/life/${id}/timeline` },
+  };
+}
 
 const SNAPSHOT_REASON: Record<string, string> = {
   initial_creation: "Initial profile",

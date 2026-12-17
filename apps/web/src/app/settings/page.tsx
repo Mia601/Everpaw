@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import type { LifeCard } from "@everpaw/shared/lib/life/queries";
@@ -5,9 +6,10 @@ import { getWeightUnitPreference } from "@everpaw/shared/lib/utils";
 
 import { SettingsPanel } from "@/components/settings/settings-panel";
 import { apiGet } from "@/lib/api-server";
+import { NO_INDEX } from "@/lib/seo";
 import { getCurrentUser } from "@/lib/supabase/server";
 
-export const metadata = { title: "Settings" };
+export const metadata: Metadata = { title: "Settings", ...NO_INDEX };
 
 type ProfilePayload = {
   profile: {

@@ -6,9 +6,10 @@ import type { LifeDetail } from "@everpaw/shared/lib/life/queries";
 
 import { PortraitStudio } from "@/components/life/portrait-studio";
 import { apiGet } from "@/lib/api-server";
+import { NO_INDEX } from "@/lib/seo";
 import { getCurrentUser } from "@/lib/supabase/server";
 
-export const metadata: Metadata = { title: "Living Portrait" };
+export const metadata: Metadata = { title: "Living Portrait", ...NO_INDEX };
 
 type Generation = {
   id: string;

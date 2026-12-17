@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 
@@ -13,7 +14,19 @@ import { formatDate } from "@everpaw/shared/lib/utils";
 
 import { apiGet } from "@/lib/api-server";
 
-export const metadata = { title: "Life Evolution" };
+/** Milestones and weight history are only shown when the owner made them public. */
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  return {
+    title: "Life Evolution",
+    description: "How a life changed over time, told only from real records.",
+    alternates: { canonical: `/life/${id}/evolution` },
+  };
+}
 
 const EMPTY = "Not recorded yet";
 

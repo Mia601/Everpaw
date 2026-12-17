@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound, redirect } from "next/navigation";
 
 import type { LifeDetail } from "@everpaw/shared/lib/life/queries";
@@ -6,9 +7,10 @@ import { getWeightUnitPreference } from "@everpaw/shared/lib/utils";
 
 import { StudioWorkspace } from "@/components/studio/studio-workspace";
 import { apiGet } from "@/lib/api-server";
+import { NO_INDEX } from "@/lib/seo";
 import { getCurrentUser } from "@/lib/supabase/server";
 
-export const metadata = { title: "Life Studio" };
+export const metadata: Metadata = { title: "Life Studio", ...NO_INDEX };
 
 export default async function LifeStudioPage({
   params,

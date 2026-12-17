@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 
 import type { DiscoverPage } from "@everpaw/shared/lib/life/queries";
@@ -6,7 +7,11 @@ import { DiscoverCard } from "@/components/discover/discover-card";
 import { DiscoverMore } from "@/components/discover/discover-more";
 import { apiGet } from "@/lib/api-server";
 
-export const metadata = { title: "Discover" };
+export const metadata: Metadata = {
+  title: "Discover",
+  description: "Public life stories shared by their owners on Lifemori.",
+  alternates: { canonical: "/discover" },
+};
 
 const SPECIES_TABS = [
   { value: "", label: "All" },

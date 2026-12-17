@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 
@@ -5,9 +6,10 @@ import type { LifeCard } from "@everpaw/shared/lib/life/queries";
 import { formatAge, SPECIES_LABEL } from "@everpaw/shared/lib/utils";
 
 import { apiGet } from "@/lib/api-server";
+import { NO_INDEX } from "@/lib/seo";
 import { getCurrentUser } from "@/lib/supabase/server";
 
-export const metadata = { title: "My Lives" };
+export const metadata: Metadata = { title: "My Lives", ...NO_INDEX };
 
 export default async function MyLivesPage() {
   const user = await getCurrentUser();

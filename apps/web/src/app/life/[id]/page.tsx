@@ -49,6 +49,7 @@ export async function generateMetadata({
   return {
     title: name,
     description,
+    alternates: { canonical: `/life/${id}` },
     openGraph: {
       title: `${name} · Lifemori`,
       description,

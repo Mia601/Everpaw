@@ -1,10 +1,12 @@
+import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 
 import { CreateWorkspace } from "@/components/create/create-workspace";
 import { apiGet } from "@/lib/api-server";
+import { NO_INDEX } from "@/lib/seo";
 import { getCurrentUser } from "@/lib/supabase/server";
 
-export const metadata = { title: "Create a life" };
+export const metadata: Metadata = { title: "Create a life", ...NO_INDEX };
 
 export default async function CreatePage() {
   const user = await getCurrentUser();

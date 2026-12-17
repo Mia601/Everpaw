@@ -3,6 +3,7 @@ import localFont from "next/font/local";
 
 import { SiteHeader } from "@/components/site-header";
 import { ToastProvider } from "@/components/toast-provider";
+import { SITE_URL } from "@/lib/site-url";
 import "./globals.css";
 
 const dmSans = localFont({
@@ -22,10 +23,8 @@ const dmSerif = localFont({
   variable: "--font-dm-serif",
 });
 
-const siteUrl = process.env.NEXT_PUBLIC_SITE_URL?.replace(/\/+$/, "") || "https://lifemori.vercel.app";
-
 export const metadata: Metadata = {
-  metadataBase: new URL(siteUrl),
+  metadataBase: new URL(SITE_URL),
   title: {
     default: "Lifemori — Every Life Has a Story Worth Keeping",
     template: "%s · Lifemori",
@@ -33,21 +32,33 @@ export const metadata: Metadata = {
   description:
     "Preserve your pet's memories, understand their journey, and bring their life story to life with AI-powered memory tools.",
   applicationName: "Lifemori",
+  alternates: { canonical: "/" },
+  robots: { index: true, follow: true },
   openGraph: {
     type: "website",
     siteName: "Lifemori",
+    locale: "en_US",
     title: "Lifemori — Every Life Has a Story Worth Keeping",
     description:
       "Preserve your pet's memories, understand their journey, and bring their life story to life with AI-powered memory tools.",
-    url: siteUrl,
-    images: [{ url: "/brand/og-image.svg", width: 1200, height: 630, alt: "Lifemori" }],
+    url: SITE_URL,
+    // Social crawlers do not render SVG; ship a real 1200x630 PNG.
+    images: [
+      {
+        url: "/brand/og-image.png",
+        width: 1200,
+        height: 630,
+        type: "image/png",
+        alt: "Lifemori — Every Life Has a Story Worth Keeping",
+      },
+    ],
   },
   twitter: {
     card: "summary_large_image",
     title: "Lifemori — Every Life Has a Story Worth Keeping",
     description:
       "Preserve your pet's memories, understand their journey, and bring their life story to life with AI-powered memory tools.",
-    images: ["/brand/og-image.svg"],
+    images: ["/brand/og-image.png"],
   },
   manifest: "/manifest.webmanifest",
   icons: {
